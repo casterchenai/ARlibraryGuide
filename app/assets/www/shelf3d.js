@@ -468,7 +468,7 @@ function bindPointer() {
     pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObjects(layerMeshes, false);
+    const hits = raycaster.intersectObjects([...layerMeshes, ...layerLabels], false);
     if (hits.length) {
       const { shelfId, level } = hits[0].object.userData;
       if (selectedShelf !== shelfId) {

@@ -1,0 +1,75 @@
+# ARlibraryGuide · 道图找架
+
+广东道教学院图书馆 **Android 找架 + 3D 书架补拍** 原型（MVP 0.2）。
+
+- APK：`dist/道图找架-v0.2.apk`
+- 源码：`app/`（Android WebView 壳 + HTML/JS/Three.js）
+- 交接文档：[docs/交接文档.md](docs/交接文档.md)
+
+## 截图
+
+![3D 书架补拍](docs/screenshots/3d.png)
+![书架正面层](docs/screenshots/focus.png)
+![按层拍照上传](docs/screenshots/capture.png)
+
+## 功能
+
+1. **扫 ISBN 找架**：相机识别 EAN-13，查馆藏分类，推荐大区/优先架，显示相机叠加指引。
+2. **3D 书架补拍**：67 架 3D 布局，缺层照片的书架金色发光；点击书架镜头进入正面，缺照片的层闪烁；点击层拍照并上传。
+3. **进度统计**：顶部显示总层数、已补、还缺；上传后层变绿并更新进度。
+4. **上传服务器设置**：手机与电脑同一 Wi-Fi，填电脑 IP，照片上传到书架规划服务。
+
+## 安装
+
+1. 把 `dist/道图找架-v0.2.apk` 传到安卓手机；
+2. 允许“安装未知来源应用”；
+3. 安装后授权相机；
+4. 3D 补拍前，在「说明」页填上传服务器地址（如 `http://192.168.110.20:8788`）。
+
+最低 Android 7.0。当前使用调试签名，仅内部使用。
+
+## 3D 补拍流程
+
+1. 底部点「书架」→ 看到 67 架 3D 布局；
+2. 金色发光的书架 = 还缺层照片；顶部有“还缺 N 层”文字；
+3. 点书架 → 镜头进入该架正面；
+4. 金色闪烁的层 = 需要补拍；层号 1 在最上面；
+5. 点该层 → 相机取景 → 「拍照并上传」；
+6. 上传成功后该层显示 ✓，金色发光消失；
+7. 点右上「全景」返回总览。
+
+## 本地开发
+
+需要 JDK 17、Android SDK Platform 34、Build Tools 34.0.0。
+
+```bat
+set JAVA_HOME=D:\path\to\jdk17
+set ANDROID_SDK_ROOT=D:\path\to\android-sdk
+python tools\build_android_apk.py
+```
+
+构建脚本会生成 `build/` 和 `dist/道图找架-v0.2.apk`。
+
+## 数据
+
+`app/assets/www/data/`：
+
+- `catalog.json`：ISBN → 书名/分类
+- `zones.json`：分类 → 推荐大区/优先架
+- `shelves.json`：67 架坐标、旋转、层数
+- `photo-status.json`：整架/层照片初始状态
+
+布局变化后：
+
+```bat
+python tools\generate_shelves.py --state ..\shelf-planner\data\state.json --photos ..\shelf-planner\data\photos\index.json
+```
+
+## 已知边界
+
+- 不是 ARCore 空间锚定导航，当前是相机叠加 + 架区/步骤指引；
+- 推荐到“区/架”，精确到层/格需补录后更新；
+- 只覆盖有 ISBN 的书（约 10,000 个唯一 ISBN）；
+- 3D 补拍照片先上传到电脑端书架规划服务，再由电脑端汇总提交。
+
+详细架构、接口、测试清单见 [docs/交接文档.md](docs/交接文档.md)。

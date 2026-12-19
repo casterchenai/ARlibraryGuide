@@ -128,6 +128,12 @@ public class MainActivity extends Activity {
                 chooser=callback;
                 Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
                     .putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"video/*","image/jpeg","image/png","image/webp"});
+                for (String mime : params.getAcceptTypes()) {
+                    if ("application/json".equals(mime)) {
+                        pick.removeExtra(Intent.EXTRA_MIME_TYPES);
+                        pick.setType("application/json");
+                    }
+                }
                 if (params.isCaptureEnabled() && checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)
                     pick=new Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE)
                         .putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT,20)

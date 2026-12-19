@@ -27,7 +27,9 @@ nav{padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-top:1px solid
 #studio h2,#home h2{flex:1 1 auto}#studio #newChat,#home #planToggle{flex:0 0 auto;padding:0 6px}#studio #record:not(.primary){margin:0}#film{scroll-snap-type:x proximity}#film button{scroll-snap-align:start}#studio #history:empty{display:none}
 #studio:has(#compose:not([hidden])) #record:not(.primary){background:none;color:#14564a;min-height:40px}
 #studio #history:not(:empty){border-bottom:1px solid #dfe9df}
-#privacy{display:inline;width:auto;min-height:36px;color:#125949;background:none;padding:4px;text-decoration:underline}</style><header><img src="logo.png" alt=""><div><b>道图书馆</b><span>广东省道教学院图书馆</span></div><button id="reload">同步架位</button></header>
+#privacy{display:inline;width:auto;min-height:36px;color:#125949;background:none;padding:4px;text-decoration:underline}#memory{width:100%;border:1px solid #bfd3c8;border-radius:10px;font:inherit;padding:10px}#studio summary{padding:9px 0;color:#245248;font-weight:600}#studio details{border-top:1px solid #dde6df;padding:0}#deskTools [aria-pressed=true]{background:#17584b;color:white}#quick{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0 10px}#quick button{font-size:13px;width:auto;padding:7px;color:#205443;background:#f0f4ee}#proof{font:14px/1.6 system-ui;white-space:pre-wrap;overflow-wrap:anywhere;max-height:32vh;overflow:auto}#withData{display:flex;align-items:center;font-size:14px;gap:9px;padding:8px 0}#attach{width:22px;height:22px;flex-shrink:0}#studio #history:empty{display:none}#studio #send{margin:8px 0}#brainState{font-size:14px}#spaceBox summary,#sources summary{font-size:14px}#chatState:not(:empty){padding:10px;background:#faf4e5;border-radius:10px}
+nav button.on{background:#103e36!important;color:#fff!important}
+</style><header><img src="logo.png" alt=""><div><b>道图书馆</b><span>广东省道教学院图书馆</span></div><button id="reload">同步架位</button></header>
 <div id="msg" role="status"></div><main>
 <div id="home"><section>
 <div class="row"><h2 id="step">要去哪个书柜？</h2><button id="planToggle">平面图</button></div>
@@ -41,8 +43,20 @@ nav{padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-top:1px solid
 <details><summary>管理采集 · 当前所选柜层</summary><div class="row"><button id="whole">整柜 / 四角标定</button><button id="layer">本层上传</button></div>
 <button id="photoSync">同步照片状态</button><p id="uploadBaseState">需登录管理账号</p></details></section><section><p id="network">正在读取架位…</p><div id="shelfBooks"></div></section></div>
 <div id="studio" hidden><section>
-<div class="row"><h2>拍现场，问排架</h2><button id="newChat">新对话</button></div>
+<div class="row"><h2>排架助手</h2><button id="newChat">新对话</button></div>
 <div id="history"></div>
+<div id="deskTools">
+<div class="row"><button id="talk" aria-pressed="true">问排架</button><button id="filmMode" aria-pressed="false">拍视频</button></div>
+<details id="brain"><summary id="brainState">本机资料与整理规则</summary>
+<p id="packInfo">内置书目 · 可导入馆内资料包</p><input type="file" accept="application/json" id="packFile" hidden>
+<div class="row"><button id="packImport">导入资料包</button><button id="packRemove">移除资料包</button></div>
+<label for="memory">我确认的规则和上次进度（仅本机，最多 500 字）</label>
+<textarea id="memory" rows="4" maxlength="500" placeholder="例如：A27 留作周转。T01 已查到第 2 排。"></textarea>
+<button id="saveMemory">保存到本机</button><p id="memoryStatus"></p>
+<p>共享设备上的其他使用者可以查看本机资料。只记整理信息，不记姓名或账号。换设备前手动移除资料并清空规则。</p>
+<label for="past">继续本机历史对话（需原账号）</label><select id="past"></select>
+</details></div>
+<div id="cameraTools">
 <div id="sceneChoice"><button id="table" aria-pressed="true">桌面书本</button><button id="cabinet" aria-pressed="false">书柜</button><select id="sceneShelf" hidden aria-label="拍摄柜号"></select></div>
 <div id="viewfinder" hidden><video muted playsinline autoplay id="preview"></video><b id="counter"></b></div>
 <p id="shootTip" role="status">横向慢扫书脊，在卷号处停一下。避开人脸和借阅信息。</p>
@@ -51,11 +65,17 @@ nav{padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-top:1px solid
 <button id="outside" hidden>改用系统相机 · 可能录音，仅发送画面</button>
 <input id="nativeFile" type="file" accept="video/*" capture="environment" hidden>
 <input id="mediaFile" type="file" accept="video/*,image/jpeg,image/png,image/webp" hidden>
-<div id="film"></div>
+</div><div id="film"></div>
 <div id="compose" hidden>
-<label for="question">想让 AI 帮你判断什么？</label>
-<textarea id="question" rows="3" maxlength="3000" placeholder="输入条码或《完整书名》可核对馆藏"></textarea>
-<label id="permission"><input id="consent" type="checkbox">同意将所选画面、问题、相关馆藏与对话交给配置的模型。本轮计费一次。</label>
+<div id="quick"><button id="today">先整理哪桌？</button><button id="setBook">怎么放整套？</button><button id="checkShelf">核对当前柜</button></div>
+<label for="question">你想怎么整理？</label>
+<textarea id="question" rows="3" maxlength="3000" placeholder="例如：《书名》、条码：0000037 或柜号"></textarea>
+<details id="spaceBox"><summary>试算整套是否放得下</summary>
+<div class="row"><input id="bookWidth" type="number" placeholder="整套厚 mm"><input id="bookTall" type="number" placeholder="最高书 mm"></div>
+<div class="row"><input id="gapWidth" type="number" placeholder="连续空宽 mm"><input id="gapHeight" type="number" placeholder="格净高 mm"></div><p id="fitResult">仅输入同一格的连续净空，不相加零散余量。</p></details>
+<label id="withData"><input id="attach" type="checkbox">附上本机匹配资料、规则和试算结果</label>
+<details id="sources"><summary>本机查到的依据 · 发送前可核对</summary><pre id="proof"></pre></details>
+<label id="permission"><input id="consent" type="checkbox">同意将所选画面、问题、勾选的依据、相关馆藏与本轮所需历史对话交给配置的模型。本轮计费一次。</label>
 <button id="send" class="primary" disabled>发送给 AI</button></div>
 <p id="chatState" role="status"></p>
 <div class="row"><button id="login">登录管理账号</button><button id="refreshChat">刷新对话</button></div>
@@ -73,5 +93,5 @@ nav{padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-top:1px solid
 <div id="book"><input id="barcode" maxlength="40" placeholder="馆藏条码（不是 ISBN），可手填"><input id="title" maxlength="100" placeholder="书名 / 系列（未加工书必填）"><div class="row"><input id="volume" maxlength="30" placeholder="卷 / 册号"><input id="pages" type="number" min="1" max="99999" placeholder="页数"></div></div>
 <input id="note" maxlength="160" placeholder="位置、版本、异常等备注"><p>只拍书脊、书架或版权页，避开人脸与借阅信息。核对后逐条保存。</p><button class="primary" id="save" disabled>保存到本机</button></section>
 <section><b id="count">03　本机记录</b><p>点记录看详情。提交后，书名、条码、卷册、页数及位置将公开显示，标注「未核验」。照片、小组和备注仅供后台审核。每批最多 10 MB，退回后可重新登记。请勿拍人脸或个人信息。</p>
-<div class="row"><button class="primary" id="submit" disabled>提交补录</button><button id="refresh" disabled>刷新审核状态</button></div><div id="list"></div><button id="undo" disabled>删除最后一条草稿</button><button id="export" disabled>导出本批备份</button><button id="clear" disabled>已备份，清空本机记录</button></section></div></main><nav><button data-tab="home" class="on"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M3 4l6-2 6 2 6-2v18l-6 2-6-2-6 2zM9 2v18M15 4v18"/></svg>找架</button><button data-tab="search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0"/></svg>查书</button><button data-tab="studio"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M2 5h14v14H2zM16 10l6-4v12l-6-4z"/></svg>拍视频</button><button data-tab="collect"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M4 4h9M4 4v17h16v-9M9 15l1-4 9-9 3 3-9 9z"/></svg>补录</button><button data-tab="records"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h16"/></svg>记录</button></nav>
-<script src="zxing.min.js"></script><script src="student.js"></script><script src="library.js"></script><script src="app.js"></script><script src="sample.js"></script><script src="studio.js"></script><script type="module" src="map.js"></script></html>
+<div class="row"><button class="primary" id="submit" disabled>提交补录</button><button id="refresh" disabled>刷新审核状态</button></div><div id="list"></div><button id="undo" disabled>删除最后一条草稿</button><button id="export" disabled>导出本批备份</button><button id="clear" disabled>已备份，清空本机记录</button></section></div></main><nav><button data-tab="home" class="on"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M3 4l6-2 6 2 6-2v18l-6 2-6-2-6 2zM9 2v18M15 4v18"/></svg>找架</button><button data-tab="search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0"/></svg>查书</button><button data-tab="studio"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M2 5h14v14H2zM16 10l6-4v12l-6-4z"/></svg>问排架</button><button data-tab="collect"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M4 4h9M4 4v17h16v-9M9 15l1-4 9-9 3 3-9 9z"/></svg>补录</button><button data-tab="records"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h16"/></svg>记录</button></nav>
+<script src="zxing.min.js"></script><script src="student.js"></script><script src="library.js"></script><script src="app.js"></script><script src="sample.js"></script><script src="adviser.js"></script><script src="studio.js"></script><script type="module" src="map.js"></script></html>

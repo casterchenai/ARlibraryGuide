@@ -442,6 +442,15 @@
       if (window.LibraryPortal) window.LibraryPortal.openCapture('A01', 'whole');
       else toast('请在新版 Android APP 中登录上传，或打开省道协书架规划页');
     });
+      $("btnSceneTalk").addEventListener("click", () => {
+        if (window.LibraryPortal && window.LibraryPortal.openScene) window.LibraryPortal.openScene();
+        else toast('请升级至v0.4，或在官网图书馆打开“现场视频／AI对话”');
+      });
+      $("btnSceneTop").addEventListener("click", () => {
+        stopCamera();
+        if (window.LibraryPortal && window.LibraryPortal.openScene) window.LibraryPortal.openScene();
+        else toast('请升级至v0.4，或在官网图书馆打开“现场视频／AI对话”');
+      });
   }
 
   async function main() {

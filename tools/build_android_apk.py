@@ -11,7 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANDROID = os.path.join(ROOT, "app", "android")
 ASSETS = os.path.join(ROOT, "app", "assets")
 BUILD = os.path.abspath(os.environ.get("LIBRARY_ANDROID_BUILD_DIR") or os.path.join(ROOT, "build"))
-OUT = os.path.abspath(os.environ.get("LIBRARY_ANDROID_APK_OUT") or os.path.join(ROOT, "dist", "道图找架-v0.3.apk"))
+OUT = os.path.abspath(os.environ.get("LIBRARY_ANDROID_APK_OUT") or os.path.join(ROOT, "dist", "道图找架-v0.4.apk"))
 KEYSTORE = os.environ.get("LIBRARY_ANDROID_KEYSTORE") or os.path.join(ROOT, ".signing", "debug.keystore")
 
 # Priority: env ANDROID_SDK_ROOT / JAVA_HOME, then local android-build (handover workspace).

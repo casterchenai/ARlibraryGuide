@@ -114,6 +114,14 @@ public class MainActivity extends Activity {
         return "http".equals(u.getScheme()) && "127.0.0.1".equals(u.getHost()) && u.getPort() == server.getPort();
     }
     private class LibraryBridge {
+        @JavascriptInterface public void openScene() {
+            runOnUiThread(() -> {
+                if (!localPage(webView.getUrl())) return;
+                Intent intent = new Intent(MainActivity.this, PortalActivity.class);
+                intent.putExtra("shelf", "A01"); intent.putExtra("slot", "whole");
+                intent.putExtra("scene", true); startActivityForResult(intent, 2001);
+            });
+        }
         @JavascriptInterface public void openCapture(final String shelf, final String slot) {
             runOnUiThread(() -> {
                 if (!localPage(webView.getUrl()) || !validSlot(shelf, slot)) return;

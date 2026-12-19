@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -21,6 +22,15 @@ public class PortalActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> chooser;
     private PermissionRequest pendingCamera;
+    private Intent pendingVideo;
+    private void pickFile(Intent intent, String title) {
+        try { startActivityForResult(Intent.createChooser(intent, title), 42); }
+        catch (Exception e) {
+            if (chooser != null) chooser.onReceiveValue(null);
+            chooser = null;
+            Toast.makeText(this, "无法打开相机或相册，请在系统相机拍摄后从相册选择", Toast.LENGTH_LONG).show();
+        }
+    }
     static boolean trusted(String url) {
         if (url == null) return false;
         Uri u = Uri.parse(url);
@@ -63,21 +73,47 @@ public class PortalActivity extends Activity {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (!trusted(web.getUrl())) return false;
                 if (chooser != null) chooser.onReceiveValue(null);
-                chooser = callback;
-                Intent pick = new Intent(Intent.ACTION_GET_CONTENT); pick.setType("image/*"); pick.addCategory(Intent.CATEGORY_OPENABLE);
-                try { startActivityForResult(Intent.createChooser(pick, "选择书架照片"), 42); }
-                catch (Exception e) { chooser.onReceiveValue(null); chooser = null; }
+                chooser = callback; pendingVideo = null;
+                boolean video = false;
+                for (String accept : params.getAcceptTypes()) if (accept != null && accept.contains("video/")) video = true;
+                Intent pick;
+                if (video && params.isCaptureEnabled()) {
+                    pick = new Intent(MediaStore.ACTION_VIDEO_CAPTURE);
+                    pick.putExtra(MediaStore.EXTRA_DURATION_LIMIT, 20);
+                    pick.putExtra(MediaStore.EXTRA_VIDEO_QUALITY, 0);
+                    if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                        pendingVideo = pick;
+                        requestPermissions(new String[]{Manifest.permission.CAMERA}, 43);
+                        return true;
+                    }
+                } else {
+                    pick = new Intent(Intent.ACTION_GET_CONTENT);
+                    pick.setType(video ? "*/*" : "image/*");
+                    if (video) pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"video/*", "image/jpeg", "image/png", "image/webp"});
+                    pick.addCategory(Intent.CATEGORY_OPENABLE);
+                }
+                pickFile(pick, video ? "拍摄／选择现场短视频或照片" : "选择书架照片");
                 return true;
             }
         });
         setContentView(web);
-        web.loadUrl("https://gddaoist.org.cn/library/shelf-planning/capture?shelf=" + shelf + "&slot=" + slot + "&app=android");
+        if (getIntent().getBooleanExtra("scene", false)) web.loadUrl("https://gddaoist.org.cn/library/scene?app=android");
+        else web.loadUrl("https://gddaoist.org.cn/library/shelf-planning/capture?shelf=" + shelf + "&slot=" + slot + "&app=android");
     }
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] grants) {
         super.onRequestPermissionsResult(code, permissions, grants);
         if (code == 41 && pendingCamera != null) {
             if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED && trusted(web.getUrl())) pendingCamera.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
             else pendingCamera.deny(); pendingCamera = null;
+        }
+        if (code == 43 && pendingVideo != null) {
+            Intent intent = pendingVideo; pendingVideo = null;
+            if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED && trusted(web.getUrl()) && chooser != null) pickFile(intent, "拍摄现场短视频");
+            else {
+                if (chooser != null) chooser.onReceiveValue(null);
+                chooser = null;
+                Toast.makeText(this, "未获相机权限，可从相册选择已拍视频", Toast.LENGTH_LONG).show();
+            }
         }
     }
     @Override protected void onActivityResult(int code, int result, Intent data) {

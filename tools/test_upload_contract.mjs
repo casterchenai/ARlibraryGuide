@@ -41,3 +41,20 @@ test('native bridge has fixed read destination, never returns session cookies to
   assert.ok(portal.includes('"gddaoist.org.cn".equals(u.getHost())'));
   assert.ok(portal.includes('setAcceptThirdPartyCookies(web, false)'));
 });
+
+test('video discussion opens only fixed official activity and accepts content video URIs', () => {
+  const read = file => readFileSync(new URL(file, import.meta.url), 'utf8');
+  const main = read('../app/android/java/com/gddaojiao/shelfguide/MainActivity.java');
+  const portal = read('../app/android/java/com/gddaojiao/shelfguide/PortalActivity.java');
+  const html = read('../app/assets/www/index.html'), js = read('../app/assets/www/app.js');
+  assert.ok(main.includes('@JavascriptInterface public void openScene()'));
+  assert.ok(main.includes('!localPage(webView.getUrl())'));
+  assert.ok(portal.includes('https://gddaoist.org.cn/library/scene?app=android'));
+  assert.ok(portal.includes('MediaStore.ACTION_VIDEO_CAPTURE'));
+  assert.ok(portal.includes('MediaStore.EXTRA_DURATION_LIMIT, 20'));
+  assert.ok(portal.includes('!"content".equals(uri.getScheme())'));
+  assert.ok(!portal.includes('RESOURCE_AUDIO_CAPTURE'));
+  assert.ok(!portal.includes('addJavascriptInterface'));
+  assert.ok(html.includes('id="btnSceneTop"')); assert.ok(js.includes('window.LibraryPortal.openScene()'));
+  assert.ok(read('../app/android/AndroidManifest.xml').includes('android:versionCode="4"'));
+});

@@ -14,7 +14,7 @@
     <div class="logo">架</div>
     <div class="brand"><b>道图找架</b><span>广东道教学院图书馆</span></div>
     <div class="header-spacer"></div>
-    <span class="ver">MVP · 离线</span>
+    <button id="btnSceneTop" class="btn gold small">视频／AI对话</button>
   </header>
 
   <main>
@@ -45,6 +45,9 @@
         </div>
       </div>
       <div id="scanError" class="status-line"><i></i><span>相机权限被拒绝时，可用手动输入。</span></div>
+      <div class="card" style="margin-top:12px">
+        <b>桌面待整理图书</b><p class="micro">点右上“视频／AI对话”，拍摄≤20秒的书本视频，核对抽取画面后与模型商量整理办法。需联网和授权账号；不是实时AR放书。</p>
+      </div>
       <div class="card" style="margin-top:12px">
         <div class="micro" style="margin-bottom:7px"><b style="color:var(--ink)">怎么用</b></div>
         <ol class="steps">
@@ -149,6 +152,8 @@
           <button id="btnSaveUploadBase" class="btn gold small">登录／采集AI台账</button>
         </div>
         <div id="uploadBaseState" class="micro" style="margin-top:6px"></div>
+          <button id="btnSceneTalk" class="btn gold block" style="margin-top:12px">拍桌面视频／与AI商量对策</button>
+          <div class="micro" style="margin-top:6px">视频≤20秒。本地抽取最多12帧，检查并同意后才发送画面，不发送原视频及音轨；需授权超级管理员与已启用的服务器AI。模型不自动改架位。</div>
       </div>
       <div class="card">
         <div class="micro">版本：MVP 0.3 · 离线检索 + 省道协拍照同步 · 仅内部使用</div>

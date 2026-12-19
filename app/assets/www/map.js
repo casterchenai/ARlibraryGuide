@@ -80,7 +80,7 @@ async function init(){
   canvas.addEventListener('pointerup',e=>{
     if(!point||Math.hypot(e.clientX-point[0],e.clientY-point[1])>7)return;
     const r=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height),cam);
-    if(window.placing){
+    if(window.placing||station){
       const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3());
       if(point)window.setStation(point.x,point.z);
       return;
@@ -90,6 +90,7 @@ async function init(){
   });
   const dot=new T.Mesh(new T.SphereGeometry(.22),new T.MeshBasicMaterial({color:0xe68617}));
   dot.visible=false;scene.add(dot);
+  window.addEventListener('stationClear',()=>{dot.visible=false;paint();});
   window.addEventListener('stationSet',e=>{dot.visible=true;dot.position.set(e.detail.x,.22,e.detail.z);paint();});
   canvas.addEventListener('webglcontextlost',()=>window.flatOnly());
   holder.hidden=false;resize();highlight();overview();window.dispatchEvent(new Event('mapReady'));

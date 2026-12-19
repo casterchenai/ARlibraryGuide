@@ -24,7 +24,7 @@ function initActions(){
   $('photoSync').onclick=()=>window.LibraryPortal.refreshPhotos();
   $('whole').onclick=()=>openCapture(focusId);
   $('layer').onclick=()=>openCapture(focusId,floorNo);
-  $('btnSceneTop').onclick=()=>window.LibraryPortal.openScene();
+
   window.LibraryPortal?.refreshPhotos();
   window.addEventListener('boardChanged',showMissing);
 }
@@ -71,20 +71,51 @@ function drawPlan(){
 window.addEventListener('shelfChosen',drawPlan);
 plan.onclick=e=>{
   const r=plan.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*15-6.5,z=(e.clientY-r.top)/r.height*14-1.5;
-  if(window.placing)return setStation(x,z);
+  if(window.placing||station)return setStation(x,z);
   const s=shelves.find(s=>inside(x,z,s));if(s)selectShelf(s.id);
 };
-$('stand').onclick=()=>{
-  window.placing=true;if(ready)$('reset').click();
-  $('station').textContent='点空地指定实际站位（建议从中央过道开始）';
-};
+let currentRecord=null;
+function resetRoute(){
+  window.placing=false;station=null;currentRecord=null;
+  $('arNote').hidden=$('anchor').hidden=$('cancelStand').hidden=true;
+  $('stand').hidden=!$('proposed').hidden;
+  $('step').textContent='要去哪个书柜？';
+  $('station').textContent='点地图上的书柜，或在下方选择柜号和层数';
+  document.querySelector('.destination').hidden=false;
+  window.dispatchEvent(new Event('stationClear'));drawPlan();
+}
+function startRoute(record){
+  currentRecord=record;window.placing=true;station=null;$('anchor').hidden=$('arNote').hidden=true;window.dispatchEvent(new Event('stationClear'));drawPlan();
+  if(ready)$('reset').click();
+  $('step').textContent='你站在哪里？';
+  $('station').textContent='前往 '+focusId+' · 第 '+floorNo+' 层。点图中你脚下的过道空地。';
+  $('stand').hidden=true;$('cancelStand').hidden=false;
+  document.querySelector('.destination').hidden=true;
+  $('hint').textContent='点空地标记位置，避开柜体';
+  window.scrollTo(0,0);
+}
+$('stand').onclick=()=>startRoute(null);
+$('cancelStand').onclick=()=>{resetRoute();showPlan(!plan.hidden);};
 function setStation(x,z){
-  if(!clearPoint(x,z)){$('station').textContent='站位过近或超出布局，请点过道空地';return;}
+  if(!clearPoint(x,z)){$('station').textContent='离柜体太近，请在过道中重新点选。';return;}
   station={x,z};window.placing=false;drawPlan();
   window.dispatchEvent(new CustomEvent('stationSet',{detail:station}));
-  $('station').textContent='站位 '+x.toFixed(1)+', '+z.toFixed(1)+' m · 选目标柜，再点对准锚柜';
+  $('step').textContent='确认站位';
+  $('station').textContent='橙点是你的位置。站在原地，找一个能看清编号的单柜。';
+  $('arNote').hidden=$('anchor').hidden=false;$('hint').textContent='点另一处空地可以修正位置';
 }
-$('anchor').onclick=()=>station?guide(null):$('stand').click();
+$('staticMode').onclick=()=>{if(station)guide(currentRecord);};
+$('privacy').onclick=()=>window.LibraryPortal?.privacy();
+$('anchor').onclick=()=>{
+  if(!station)return;
+  if(window.LibraryPortal?.walk)window.LibraryPortal.walk(focusId,floorNo,station.x,station.z);
+  else guide(currentRecord);
+};
+window.walkFinished=result=>{
+  if(result===2&&station)guide(currentRecord);
+  else if(result===3){resetRoute();openCapture(focusId);}
+  else resetRoute();
+};
 function nextPoint(s){
   for(const d of [1.4,1,.8,.65]){
     const x=s.x+Math.sin(s.rot*rad)*d,z=s.z+Math.cos(s.rot*rad)*d;
@@ -93,15 +124,21 @@ function nextPoint(s){
 }
 const bearing=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z)/rad;
 const wrap=x=>((x%360)+540)%360-180;
-let heading=null,stamp=0,lock=null,timer;
+let heading=null,stamp=0,lock=null,timer,source=null;
+window.onYaw=angle=>{
+  if(tab!=='guide'||($('cal').hidden&&!lock)||!Number.isFinite(angle)||source==='web')return;
+  source='native';heading=angle;stamp=Date.now();
+};
 function orientation(e){
   if(!Number.isFinite(e.alpha)||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
   const b=e.beta*rad,g=e.gamma*rad;
   const east=-Math.sin(g),north=Math.sin(b)*Math.cos(g);
   if(Math.hypot(east,north)<.65)return;
-  heading=Math.atan2(east,north)/rad-e.alpha;stamp=Date.now();
+  if(source==="native")return;source="web";heading=Math.atan2(east,north)/rad-e.alpha;stamp=Date.now();
 }
 function endBearing(){
+  window.LibraryPortal?.compass?.(false);stamp=0;source=null;
+  $('target').classList.remove('guiding');
   clearInterval(timer);window.removeEventListener('deviceorientation',orientation);lock=heading=null;
 }
 function beginBearing(r){
@@ -109,6 +146,9 @@ function beginBearing(r){
   const goal=shelfAt(focusId),next=nextPoint(goal);
   $('cal').hidden=$('cross').hidden=false;$('ref').value='';
   $('direction').textContent='站定，竖持手机。将准星对准可见单柜中央，输入该柜编号。共用标牌不能代替单柜。';
+  $('backMap').onclick=()=>{showTab('home');startRoute(r);};
+  $('backMap').textContent='重选站位';
+  window.LibraryPortal?.compass?.(true);
   window.addEventListener('deviceorientation',orientation);
   $('fix').onclick=()=>{
     const ref=shelfAt(text('ref').toUpperCase());
@@ -121,16 +161,19 @@ function beginBearing(r){
     const delta=wrap(bearing(station,goal)-lock.angle);
     $('direction').textContent='以 '+ref.id+' 为起点，'+(delta>=0?'右':'左')+'转约 '+Math.round(Math.abs(delta))+'°。仅指方位，不指通行路线。'+
       (next?'下一站建议：'+goal.id+' 正面 ('+next.x.toFixed(1)+', '+next.z.toFixed(1)+') m，先核实过道。':'请人工选择安全过道。')+' 移动后重新选点。';
-    $('arrive').textContent='到柜 · 拍照及四角标定';$('arrive').onclick=()=>{stop();endBearing();openCapture(goal.id);};
+    $('cal').hidden=true;$('cross').hidden=true;$('arrive').hidden=false;
+    $('guideTitle').textContent='前往 '+goal.id+' · 第 '+floorNo+' 层';
+    $('arrive').textContent='到柜 · 四角标定';$('arrive').onclick=()=>{stop();endBearing();openCapture(goal.id);};
     clearInterval(timer);
     timer=setInterval(()=>{
       const tracked=lock.yaw!==null&&Date.now()-stamp<1200;
       const diff=wrap(delta-(tracked?wrap(heading-lock.yaw):0));
-      $('target').textContent=(tracked?'':'静态 · 相对锚柜 ')+(Math.abs(diff)<7?'↑':diff<0?'←':'→')+
-        Math.round(Math.abs(diff))+'° · '+goal.id+' 第'+floorNo+'层'+(r?' · 已核验':' · 手选目标');
+      $('target').classList.toggle('guiding',tracked);
+      $('target').style.setProperty('--angle',diff+'deg');
+      $('target').textContent=(tracked?'':'静态参照 · 从 '+ref.id+' ')+(Math.abs(diff)<7?'正前方':(diff<0?'左转 ':'右转 ')+Math.round(Math.abs(diff))+'°');
     },150);
   };
 }
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden&&tab==='guide'){endBearing();showTab('home');station=null;drawPlan();$('station').textContent='请重新选择站位';}
+  if(document.hidden&&tab==='guide'){endBearing();showTab('home');resetRoute();}
 });

@@ -7,11 +7,16 @@ function el(tag,content,cls=''){
 }
 function action(label,fn){const b=el('button',label);b.onclick=fn;return b;}
 function showTab(next){
+  if(tab==='studio'&&next==='studio')return;
+  if(tab==='home'&&next!=='home'&&next!=='guide'&&(window.placing||station))resetRoute();
+  if(tab==='studio'&&next!=='studio')window.leaveStudio?.();
   window.endBearing?.();$('cal').hidden=$('cross').hidden=true;
   stop();$('live').srcObject=null;$('lens').append($('live'));
   $('collect').querySelector('section:nth-child(2)').prepend(video);
   say('');tab=next;
-  for(const id of ['home','search','guide','collect'])$(id).hidden=id!==next&&!(next==='records'&&id==='collect');
+  $('reload').hidden=next==='studio'||next==='guide';
+  if(next==='studio')window.enterStudio?.();
+  for(const id of ['home','search','guide','collect','studio'])$(id).hidden=id!==next&&!(next==='records'&&id==='collect');
   for(const button of document.querySelectorAll('nav button'))button.classList.toggle('on',button.dataset.tab===next);
   for(const section of $('collect').children)section.hidden=(next==='records')!==section.contains($('count'));
   if(next==='home'){drawShelf();window.dispatchEvent(new Event('resize'));}
@@ -22,7 +27,7 @@ function showTab(next){
 for(const b of document.querySelectorAll('nav button'))b.onclick=()=>showTab(b.dataset.tab);
 function selectShelf(id,num=1){
   if(!shelfAt(id))return;
-  focusId=id;floorNo=num;$('pick').value=id;drawShelf();
+  resetRoute();focusId=id;floorNo=num;$('pick').value=id;drawShelf();
   window.dispatchEvent(new CustomEvent('shelfChosen',{detail:{id,num}}));
 }
 window.selectShelf=selectShelf;
@@ -83,7 +88,7 @@ function entry(book,r){
     if(book && boardReady && !loading && r.status==='approved' && records.every(x=>x.status==='approved'&&(!x.title||x.title===book.t)&&x.kind===r.kind&&x.location===r.location))
       bar.append(action('按核验架位找书',()=>{
         if(loading||!boardReady)return say('请同步后重查');
-        selectShelf(id,+l);guide(r);
+        showTab('home');selectShelf(id,+l);startRoute(r);
       }));
     else card.append(el('p','请先同步并核对单册，待审、离线或位置冲突不自动指路。'));
   }else if(!r&&book){
@@ -96,15 +101,14 @@ function entry(book,r){
     bar.append(action('补位置',()=>register(false,book)));
   }
   if(book){
-    bar.append(action('请 AI 排架',()=>window.LibraryPortal.discuss(book.i)));
+    bar.append(action('请 AI 排架',()=>askBook(book.i)));
     if(!r||r.kind==='未上架图书')bar.append(action('拟上架',()=>{
-      showTab('home');$('proposed').hidden=false;
+      showTab('home');resetRoute();$('proposed').hidden=false;$('stand').hidden=true;
       $('proposedTitle').textContent=book.i+' · '+book.t+'。请选目标柜、层和站位。手选仅为计划，不改台账。';
-      $('cancelGoal').onclick=()=>{$('proposed').hidden=true;};
+      $('cancelGoal').onclick=()=>{$('proposed').hidden=true;resetRoute();};
       $('confirmGoal').onclick=()=>{
-        if(!station){$('stand').click();window.scrollTo(0,0);return;}
         if(confirm('已核实全套、卷序与净空，前往 '+focusId+' 第'+floorNo+'层？')){
-          $('proposed').hidden=true;guide(null);
+          $('proposed').hidden=true;startRoute(null);
         }
       };
     }));
@@ -141,20 +145,20 @@ function scanSearch(isbn){
   $('arrive').hidden=true;$('backMap').textContent='返回检索';$('backMap').onclick=()=>showTab('search');start(true,true,isbn);
 };
 async function guide(r){
-  showTab('guide');$('live').hidden=false;$('guideTitle').textContent='AR 找架 · '+area(focusId);
+  showTab('guide');$('live').hidden=false;$('guideTitle').textContent='对准已知柜 · 目标 '+focusId+' / '+floorNo+' 层';
   $('target').textContent=`${focusId}　从上往下第 ${floorNo} 层`;
   $('target').className='';
   if(r)$('target').append(el('div',r.status==='pending'?'未核验':'已核验',r.status));
   $('direction').textContent='相机叠加提示，不自动定位。请核对架签 '+focusId+'，再从上往下数层。';
   $('backMap').textContent='返回书架';$('backMap').onclick=()=>showTab('home');$('arrive').textContent='到架登记';$('arrive').hidden=false;$('arrive').onclick=()=>register();
-  window.beginBearing?.(r);
+  $('arrive').hidden=true;window.beginBearing?.(r);
   const id=token;
   try{const cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
     if(token!==id){cam.getTracks().forEach(t=>t.stop());return;}
     stream=cam;$('live').srcObject=cam;await $('live').play();
-  }catch{if(token===id)say('相机不可用，请按照架号和层号查找。');}
+  }catch{if(token===id){$('cal').hidden=true;$('direction').textContent='相机未开启。可在系统设置中授权，或返回地图核对柜号。';}}
 }
-$('ar').onclick=()=>{const items=visibleRows().filter(r=>r.kind!=='未上架图书'&&r.location===focusId+'-L'+floorNo);guide(items.find(r=>r.status==='pending')||items[0]);};
+
 window.addEventListener('mapReady',drawShelf);
 async function syncBoard(){
   if(loading)return;
@@ -175,6 +179,6 @@ $('reload').onclick=syncBoard;
   [books,zones]=await Promise.all(['books','zones'].map(n=>fetch(n+'.json').then(r=>r.json())));
   byCode=new Map(books.map(b=>[b.i,b]));
   if(!shelves.length)shelves=(await (await fetch('shelves.json')).json()).shelves;
-  for(const s of shelves)$('pick').add(new Option(s.id,s.id));
+  for(const s of shelves){$('pick').add(new Option(s.id,s.id));$('sceneShelf').add(new Option(s.id,s.id));}
   drawShelf();window.drawPlan();if(tab==='search')searchBooks();syncBoard();
 })().catch(()=>say('馆藏加载失败，请重启应用'));

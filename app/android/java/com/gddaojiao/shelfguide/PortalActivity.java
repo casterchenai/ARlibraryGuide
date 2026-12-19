@@ -55,6 +55,9 @@ public class PortalActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                if (getIntent().getBooleanExtra("login", false) && trusted(url) && "/portal".equals(Uri.parse(url).getPath())) finish();
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return navigate(r.getUrl().toString()); }
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return navigate(url); }
         });
@@ -97,7 +100,7 @@ public class PortalActivity extends Activity {
             }
         });
         setContentView(web);
-        if (getIntent().getBooleanExtra("scene", false)) web.loadUrl("https://gddaoist.org.cn/library/scene?app=android#book=" + getIntent().getStringExtra("barcode"));
+        if (getIntent().getBooleanExtra("login", false)) web.loadUrl("https://gddaoist.org.cn/login");
         else web.loadUrl("https://gddaoist.org.cn/library/shelf-planning/capture?shelf=" + shelf + "&slot=" + slot + "&app=android");
     }
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] grants) {

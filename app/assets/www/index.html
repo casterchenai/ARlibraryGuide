@@ -1,19 +1,66 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://gddaoist.org.cn/api/student-intake https://gddaoist.org.cn/api/library-board; img-src 'self' data:; style-src 'unsafe-inline'; media-src 'self' blob:; frame-src 'none'"><title>道图书馆</title>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://gddaoist.org.cn/api/student-intake https://gddaoist.org.cn/api/library-board; img-src 'self' data: blob:; style-src 'unsafe-inline'; media-src 'self' blob:; frame-src 'none'"><title>道图书馆</title>
 <style>
 [hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:#f4f2ea;color:#17352b;font:15px/1.6 sans-serif}header{background:#17352b;color:#fff;padding:17px}header b{font-size:21px}small{float:right;color:#edd7a0}main{max-width:620px;margin:auto;padding:12px}section{background:white;border-radius:16px;margin-bottom:12px;padding:15px}input,select,button{font:inherit;border-radius:9px;padding:10px;margin:5px 0;width:100%;border:1px solid #dedbd1;background:white;color:inherit}button{background:#e8efe9;border:none;font-weight:bold}button.primary{background:#175342;color:white}button:disabled{opacity:.5}.row{display:flex;gap:9px;align-items:center}.row>*{min-width:0;flex:1}video,img{width:100%;max-height:42vh;object-fit:contain}#msg{position:sticky;top:0;z-index:1;background:#ffedbd;padding:9px 14px;color:#674819}#list{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}p{margin:6px 0;font-size:13px;color:#605b50}#clear{color:#a03424;background:#f8efec}
 details{border-top:1px solid #dedbd1;padding:11px 0}summary{cursor:pointer;font-size:15px}summary b{border-radius:6px;padding:3px 6px;margin-right:6px;background:#eee;color:#494949}.pending{background:#fff0cd;color:#914300}.approved{background:#d7f5de;color:#135c33}.returned{background:#ffe5dd;color:#9e2918}
 header{display:flex;align-items:center;gap:10px;padding:13px 16px;background:#103e36}header img{width:49px}header span{display:block;color:#f1d699;font-size:12px;letter-spacing:1px}header button{margin-left:auto;width:auto;background:#ffffff16;color:white;font-size:13px}main{padding-bottom:90px}nav{position:fixed;bottom:0;left:0;right:0;display:flex;z-index:4;background:white;box-shadow:0 -4px 24px #12261910;padding:5px 8px}nav button{margin:0;background:none;padding:12px 3px;font-size:14px;color:#62716a}nav .on{background:#103e36;color:#ffe2a4}#model{height:38vh;min-height:235px;position:relative;background:#ece6d8;border-radius:12px;overflow:hidden}#model canvas{display:block;touch-action:none}#model b{position:absolute;top:12px;left:12px;background:#103e36;color:white;border-radius:6px;padding:4px 10px;pointer-events:none}#model button{position:absolute;right:8px;top:6px;width:auto;background:#fff;font-size:13px}#levels{display:flex;gap:4px}#levels button{padding:8px 0;font-size:14px}#levels .on{box-shadow:inset 0 0 0 2px #103e36}#levels i{display:block;font-size:11px;font-style:normal}.entry{padding:13px 0;border-top:1px solid #e7e5da;overflow-wrap:anywhere}.entry span{font-size:12px;border-radius:5px;padding:3px 6px;display:inline-block;margin-right:6px}.entry button{font-size:13px;padding:7px}#lens{position:relative}#lens video{width:100%;max-height:60vh;border-radius:14px;background:#163a31;min-height:235px}#lens strong{position:absolute;bottom:18px;left:12px;right:12px;background:#103e36df;color:white;padding:12px;border-radius:8px;text-align:center}#msg:empty{display:none}#msg{font-size:13px}h2{font-size:18px;margin:0}#pick{max-width:102px}#lookup{min-width:0}#findScan{max-width:82px}.row .short{flex:0 0 88px}#shelfBooks:empty:after{content:'本层暂未登记，不代表空架。';color:#6a6b63;font-size:13px}#home section{padding:12px}#home .row{margin-bottom:4px}#home p{line-height:1.45}#guideTitle{margin-bottom:10px}
-</style><header><img src="logo.png" alt=""><div><b>道图书馆</b><span>广东省道教学院图书馆</span></div><button id="reload">同步架位</button></header>
+body{background:#f4f4ee;font:16px/1.5 system-ui,sans-serif;color:#143730}header{padding:10px 18px}header img{width:41px}header b{font-size:19px}
+main{padding:12px 10px 108px}section,#home section{padding:16px;border-radius:18px}h2{font-size:20px;letter-spacing:.3px}
+button,select{min-height:46px;transition:background-color .16s,transform .16s}button:active{transform:scale(.98)}button.primary{background:#0d5145;color:#fff;min-height:52px;font-size:16px}
+#planToggle,#newChat{margin-left:auto;background:transparent;color:#166455;width:auto;padding:4px 0 4px 8px;font-size:14px}
+#home p,#studio p,#direction{color:#50645e;font-size:14px;line-height:1.6;margin:6px 0 12px}
+#home #hint{font-size:12px;text-align:center;margin:6px 0}
+.destination{display:flex;gap:6px;align-items:center}#pick{width:76px;padding:6px;font-weight:700}#levels{flex:1;min-width:0}#levels button{min-width:0;border-radius:8px;background:#f3f5f1;font-size:13px;overflow-wrap:anywhere}#levels .on{background:#dfede7}
+#cancelStand{width:100px;flex-shrink:0}#model{height:36vh}#model b{font-size:13px}#home summary{padding:10px 0;font-size:14px}#lens video{max-height:42vh;object-fit:contain}
+#studio .row,#sceneChoice{display:flex;gap:8px;align-items:center}#sceneChoice button{font-size:14px}#sceneChoice [aria-pressed=true]{color:#104c42;box-shadow:inset 0 0 0 2px #176e5c;background:#e2f1e9}
+#viewfinder{position:relative;background:#0a231f;border-radius:14px;overflow:hidden}
+#preview{display:block;width:100%;height:36vh;object-fit:contain;background:#102622}
+#counter{position:absolute;top:12px;left:12px;background:#122923dd;color:white;padding:5px 11px;border-radius:20px;font-size:14px}
+#record.live{background:#ad352c}#studio #film{display:flex;overflow-x:auto;gap:8px;margin:8px 0}
+#film button{flex:none;width:116px;padding:3px;color:#153e34;font-size:13px}#film img{display:block;width:110px;height:96px;object-fit:contain;background:#15332e;border-radius:7px}
+#question{width:100%;padding:12px;font:inherit;border-radius:12px;border:1px solid #a1b7ae;resize:vertical;margin:6px 0}
+#permission{display:flex;align-items:flex-start;font-size:14px;gap:10px;padding:8px 0}#consent{width:22px;height:22px;flex-shrink:0;margin:1px}
+#history{max-height:36vh;overflow:auto}#history div{padding:12px;margin:8px 0;border-radius:12px;background:#f4f5ef;white-space:pre-wrap;overflow-wrap:anywhere}
+#history .mine{margin-left:30px;background:#e2efe7}#studio #chatState{color:#75491d;font-weight:600}
+nav{padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-top:1px solid #e1e8e2;box-shadow:none}nav button{min-height:60px;font-size:13px;padding:5px}nav svg{display:block;margin:0 auto 3px;width:23px;height:23px}
+#target{font-variant-numeric:tabular-nums}#target.guiding{font-size:20px}#target.guiding:before{content:'↑';display:block;font-size:40px;line-height:1.2;transform:rotate(var(--angle));color:#ffde93}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+#studio h2,#home h2{flex:1 1 auto}#studio #newChat,#home #planToggle{flex:0 0 auto;padding:0 6px}#studio #record:not(.primary){margin:0}#film{scroll-snap-type:x proximity}#film button{scroll-snap-align:start}#studio #history:empty{display:none}
+#studio:has(#compose:not([hidden])) #record:not(.primary){background:none;color:#14564a;min-height:40px}
+#studio #history:not(:empty){border-bottom:1px solid #dfe9df}
+#privacy{display:inline;width:auto;min-height:36px;color:#125949;background:none;padding:4px;text-decoration:underline}</style><header><img src="logo.png" alt=""><div><b>道图书馆</b><span>广东省道教学院图书馆</span></div><button id="reload">同步架位</button></header>
 <div id="msg" role="status"></div><main>
-<div id="home"><section><div class="row"><h2>3D 书架</h2><select id="pick" aria-label="选择书架"></select><button id="ar" class="primary short">AR 找架</button></div>
-<div class="row"><button id="stand">选拍摄点</button><button id="anchor">对准锚柜</button><button id="planToggle">平面图</button></div>
-<p id="station">先选站位，再对准一个已知书柜。移动后重新定位。</p>
+<div id="home"><section>
+<div class="row"><h2 id="step">要去哪个书柜？</h2><button id="planToggle">平面图</button></div>
+<p id="station">点地图上的书柜，或在下方选择柜号和层数</p>
 <canvas id="plan" width="900" height="840" style="width:100%;background:#f5efe0;border-radius:12px"></canvas>
-<div id="model" hidden><b id="mark">全馆</b><button id="reset">全景</button></div><p id="hint">点架放大 · 拖动旋转 · 双指缩放 · 书脊为示意</p><div id="levels"></div><div id="proposed" hidden><p id="proposedTitle"></p><button class="primary" id="confirmGoal">已核对整套连续空间 · 指引至所选层</button><button id="cancelGoal">取消拟上架</button></div>
-<div class="row"><button id="addHere" class="primary">登记本层图书</button><button id="snapHere">拍摄整层</button></div></section>
-<section><button class="primary" id="btnSceneTop">拍桌面视频 · 和 AI 商量排架</button>
+<div id="model" hidden><b id="mark">全馆</b><button id="reset">全景</button></div><p id="hint">点架放大 · 拖动旋转 · 双指缩放 · 书脊为示意</p><div class="destination"><select id="pick" aria-label="目标柜号"></select><div id="levels"></div></div>
+<div class="row"><button id="cancelStand" hidden>重新选柜</button><button class="primary" id="stand">下一步 · 标记我的位置</button><button class="primary" id="anchor" hidden>启动 AR 指引</button></div>
+<div id="arNote" hidden><p>增强现实由 Google Play AR 服务提供。开启后，Google 会处理相机、位置及传感器等数据。<button id="privacy">Google 隐私政策</button></p><button id="staticMode">不用 ARCore，改用定点指引</button></div><div id="proposed" hidden><p id="proposedTitle"></p><button class="primary" id="confirmGoal">已核对整套连续空间 · 指引至所选层</button><button id="cancelGoal">取消拟上架</button></div>
+</section>
+<section><h2 id="place"></h2><div class="row"><button id="addHere">补录单册</button><button id="snapHere">补录层照</button></div>
 <details><summary>管理采集 · 当前所选柜层</summary><div class="row"><button id="whole">整柜 / 四角标定</button><button id="layer">本层上传</button></div>
-<button id="photoSync">同步照片状态</button><p id="uploadBaseState">需登录管理账号</p></details></section><section><h2 id="place"></h2><p id="network">正在读取架位…</p><div id="shelfBooks"></div></section></div>
+<button id="photoSync">同步照片状态</button><p id="uploadBaseState">需登录管理账号</p></details></section><section><p id="network">正在读取架位…</p><div id="shelfBooks"></div></section></div>
+<div id="studio" hidden><section>
+<div class="row"><h2>拍现场，问排架</h2><button id="newChat">新对话</button></div>
+<div id="history"></div>
+<div id="sceneChoice"><button id="table" aria-pressed="true">桌面书本</button><button id="cabinet" aria-pressed="false">书柜</button><select id="sceneShelf" hidden aria-label="拍摄柜号"></select></div>
+<div id="viewfinder" hidden><video muted playsinline autoplay id="preview"></video><b id="counter"></b></div>
+<p id="shootTip" role="status">横向慢扫书脊，在卷号处停一下。避开人脸和借阅信息。</p>
+<button class="primary" id="record">打开相机</button>
+<div class="row"><button id="importMedia">从相册选择</button><button id="onlyText">只聊文字</button><button id="discard" hidden>移除画面</button></div>
+<button id="outside" hidden>改用系统相机 · 可能录音，仅发送画面</button>
+<input id="nativeFile" type="file" accept="video/*" capture="environment" hidden>
+<input id="mediaFile" type="file" accept="video/*,image/jpeg,image/png,image/webp" hidden>
+<div id="film"></div>
+<div id="compose" hidden>
+<label for="question">想让 AI 帮你判断什么？</label>
+<textarea id="question" rows="3" maxlength="3000" placeholder="输入条码或《完整书名》可核对馆藏"></textarea>
+<label id="permission"><input id="consent" type="checkbox">同意将所选画面、问题、相关馆藏与对话交给配置的模型。本轮计费一次。</label>
+<button id="send" class="primary" disabled>发送给 AI</button></div>
+<p id="chatState" role="status"></p>
+<div class="row"><button id="login">登录管理账号</button><button id="refreshChat">刷新对话</button></div>
+<p>仅超级管理员可发送。只上传选中画面，不传原视频或声音。对话保存在本人账号下。</p>
+</section></div>
 <div id="search" hidden><section><h2>馆藏检索</h2><div class="row"><input id="lookup" type="search" placeholder="书名、作者、馆藏码、ISBN、架号"><button class="primary" id="findScan">扫条码</button></div><button id="isbnScan">扫 ISBN · 仅查版本，不定位单册</button><p id="total"></p><div id="results"></div></section></div>
 <div id="guide" hidden><section><h2 id="guideTitle"></h2><div id="lens"><video id="live" autoplay playsinline muted></video><span id="cross" hidden style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:white;text-shadow:0 0 5px black;font-size:36px">⊕</span><strong id="target"></strong></div><div id="cal" hidden><input id="ref" maxlength="3" placeholder="准星处柜号，如 B07（共用标牌须区分单柜）"><button id="fix" class="primary">准星已对准该柜中心 · 锚定</button></div><p id="direction"></p><div class="row"><button id="backMap">返回书架</button><button id="arrive" class="primary">到架登记</button></div></section></div>
 <div id="collect" hidden>
@@ -26,5 +73,5 @@ header{display:flex;align-items:center;gap:10px;padding:13px 16px;background:#10
 <div id="book"><input id="barcode" maxlength="40" placeholder="馆藏条码（不是 ISBN），可手填"><input id="title" maxlength="100" placeholder="书名 / 系列（未加工书必填）"><div class="row"><input id="volume" maxlength="30" placeholder="卷 / 册号"><input id="pages" type="number" min="1" max="99999" placeholder="页数"></div></div>
 <input id="note" maxlength="160" placeholder="位置、版本、异常等备注"><p>只拍书脊、书架或版权页，避开人脸与借阅信息。核对后逐条保存。</p><button class="primary" id="save" disabled>保存到本机</button></section>
 <section><b id="count">03　本机记录</b><p>点记录看详情。提交后，书名、条码、卷册、页数及位置将公开显示，标注「未核验」。照片、小组和备注仅供后台审核。每批最多 10 MB，退回后可重新登记。请勿拍人脸或个人信息。</p>
-<div class="row"><button class="primary" id="submit" disabled>提交补录</button><button id="refresh" disabled>刷新审核状态</button></div><div id="list"></div><button id="undo" disabled>删除最后一条草稿</button><button id="export" disabled>导出本批备份</button><button id="clear" disabled>已备份，清空本机记录</button></section></div></main><nav><button data-tab="home" class="on">3D 书架</button><button data-tab="search">查书扫码</button><button data-tab="collect">现场补录</button><button data-tab="records">我的记录</button></nav>
-<script src="zxing.min.js"></script><script src="student.js"></script><script src="library.js"></script><script src="app.js"></script><script type="module" src="map.js"></script></html>
+<div class="row"><button class="primary" id="submit" disabled>提交补录</button><button id="refresh" disabled>刷新审核状态</button></div><div id="list"></div><button id="undo" disabled>删除最后一条草稿</button><button id="export" disabled>导出本批备份</button><button id="clear" disabled>已备份，清空本机记录</button></section></div></main><nav><button data-tab="home" class="on"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M3 4l6-2 6 2 6-2v18l-6 2-6-2-6 2zM9 2v18M15 4v18"/></svg>找架</button><button data-tab="search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0"/></svg>查书</button><button data-tab="studio"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M2 5h14v14H2zM16 10l6-4v12l-6-4z"/></svg>拍视频</button><button data-tab="collect"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M4 4h9M4 4v17h16v-9M9 15l1-4 9-9 3 3-9 9z"/></svg>补录</button><button data-tab="records"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h16"/></svg>记录</button></nav>
+<script src="zxing.min.js"></script><script src="student.js"></script><script src="library.js"></script><script src="app.js"></script><script src="sample.js"></script><script src="studio.js"></script><script type="module" src="map.js"></script></html>

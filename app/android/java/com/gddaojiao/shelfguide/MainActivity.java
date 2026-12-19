@@ -49,7 +49,33 @@ public class MainActivity extends Activity {
             });
         }
     }
-    private boolean syncRunning;
+    private boolean syncRunning, sending;
+    private android.webkit.ValueCallback<Uri[]> chooser;
+    private long lastHeading;
+    private final android.hardware.SensorEventListener rotation=new android.hardware.SensorEventListener() {
+        public void onAccuracyChanged(android.hardware.Sensor s,int accuracy) {}
+        public void onSensorChanged(android.hardware.SensorEvent e) {
+            if (e.timestamp-lastHeading<80000000L) return;
+            lastHeading=e.timestamp;
+            float[] matrix=new float[9];
+            android.hardware.SensorManager.getRotationMatrixFromVector(matrix,e.values);
+            // Direction of the rear camera (-Z), not the top edge of the display.
+            if (Math.hypot(matrix[2],matrix[5])<0.65) return;
+            double angle=Math.toDegrees(Math.atan2(-matrix[2],-matrix[5]));
+            if (Double.isFinite(angle) && localPage(webView.getUrl()))
+                webView.evaluateJavascript("window.onYaw && window.onYaw("+angle+")",null);
+        }
+    };
+    private void listen(boolean active) {
+        android.hardware.SensorManager manager=(android.hardware.SensorManager)getSystemService(SENSOR_SERVICE);
+        if (manager==null) return;
+        manager.unregisterListener(rotation);
+        if (!active) return;
+        android.hardware.Sensor s=manager.getDefaultSensor(android.hardware.Sensor.TYPE_GAME_ROTATION_VECTOR);
+        if (s==null) s=manager.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR);
+        if (s!=null) manager.registerListener(rotation,s,android.hardware.SensorManager.SENSOR_DELAY_GAME);
+    }
+    @Override protected void onPause() { listen(false); super.onPause(); }
     private static final int REQ_CAMERA = 1001;
 
     @Override
@@ -97,6 +123,19 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new Backup(), "StudentExport");
         webView.addJavascriptInterface(new LibraryBridge(), "LibraryPortal");
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, android.webkit.ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (!localPage(view.getUrl()) || chooser!=null) return false;
+                chooser=callback;
+                Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"video/*","image/jpeg","image/png","image/webp"});
+                if (params.isCaptureEnabled() && checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)
+                    pick=new Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE)
+                        .putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT,20)
+                        .putExtra(android.provider.MediaStore.EXTRA_SIZE_LIMIT,40L*1024*1024);
+                try { startActivityForResult(pick,2003); }
+                catch(Exception e) { chooser=null; callback.onReceiveValue(null); Toast.makeText(MainActivity.this,"无法打开系统相机或相册",Toast.LENGTH_LONG).show(); }
+                return true;
+            }
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(new Runnable() {
@@ -135,14 +174,49 @@ public class MainActivity extends Activity {
         return LOCAL.equals(url) || (LOCAL+"index.html").equals(url) || LOCAL.substring(0,LOCAL.length()-1).equals(url);
     }
     private class LibraryBridge {
-        @JavascriptInterface public void openScene() { discuss(""); }
-        @JavascriptInterface public void discuss(final String barcode) {
-            if (barcode == null || !barcode.matches("[0-9]{0,40}")) return;
+        @JavascriptInterface public void privacy() {
             runOnUiThread(() -> {
                 if (!localPage(webView.getUrl())) return;
-                Intent intent = new Intent(MainActivity.this, PortalActivity.class);
-                intent.putExtra("shelf", "A01"); intent.putExtra("slot", "whole");
-                intent.putExtra("barcode", barcode); intent.putExtra("scene", true); startActivityForResult(intent, 2001);
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://policies.google.com/privacy"))); }
+                catch(Exception e) { Toast.makeText(MainActivity.this,"请用浏览器访问 policies.google.com/privacy",Toast.LENGTH_LONG).show(); }
+            });
+        }
+        @JavascriptInterface public void walk(String shelf,int level,double x,double z) {
+            if (!validSlot(shelf,"L"+level) || !(x>=-6 && x<=8 && z>=-1 && z<=12.3)) return;
+            runOnUiThread(() -> {
+                if (!localPage(webView.getUrl())) return;
+                startActivityForResult(new Intent(MainActivity.this,WalkActivity.class)
+                    .putExtra("goal",shelf).putExtra("level",level).putExtra("x",x).putExtra("z",z),2005);
+            });
+        }
+        @JavascriptInterface public void login() {
+            runOnUiThread(() -> {
+                if (!localPage(webView.getUrl())) return;
+                Intent i=new Intent(MainActivity.this, PortalActivity.class);
+                i.putExtra("login",true).putExtra("shelf","A01").putExtra("slot","whole");
+                startActivityForResult(i,2004);
+            });
+        }
+        @JavascriptInterface public void scene(final String session, final String body) {
+            runOnUiThread(() -> {
+                if (!localPage(webView.getUrl()) || sending) return;
+                sending=true;
+                new Thread(() -> {
+                    JSONObject output;
+                    try { output=SceneClient.run(session,body); }
+                    catch(Exception e) { output=new JSONObject(); }
+                    final String json=JSONObject.quote(output.toString());
+                    runOnUiThread(() -> {
+                        sending=false;
+                        if (!isDestroyed() && localPage(webView.getUrl()))
+                            webView.evaluateJavascript("window.sceneResult(JSON.parse("+json+"))",null);
+                    });
+                },"library-discussion").start();
+            });
+        }
+        @JavascriptInterface public void compass(boolean enabled) {
+            runOnUiThread(() -> {
+                if (localPage(webView.getUrl())) listen(enabled);
             });
         }
         @JavascriptInterface public void openCapture(final String shelf, final String slot) {
@@ -196,6 +270,13 @@ public class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); if (webView != null) syncPhotos(); }
     @Override protected void onActivityResult(int code, int result, Intent intent) {
         super.onActivityResult(code, result, intent); if (code == 2001) syncPhotos();
+        if (code==2005) webView.evaluateJavascript("window.walkFinished("+result+")",null);
+        if (code==2003 && chooser!=null) {
+            Uri uri=result==RESULT_OK && intent!=null ? intent.getData() : null;
+            chooser.onReceiveValue(uri!=null && "content".equals(uri.getScheme()) ? new Uri[]{uri} : null);
+            chooser=null;
+        }
+        if (code==2004) webView.evaluateJavascript("window.checkLogin && window.checkLogin()",null);
         if (code == 2002) {
             if (result != RESULT_OK || exportData == null || intent == null || intent.getData() == null || !"content".equals(intent.getData().getScheme())) { exportDone(false); return; }
             final String data = exportData;
@@ -223,7 +304,9 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (webView != null && webView.canGoBack()) webView.goBack();
-        else super.onBackPressed();
+        else webView.evaluateJavascript("window.backInApp ? window.backInApp() : false", result -> {
+            if (!"true".equals(result)) finish();
+        });
     }
 
     @Override

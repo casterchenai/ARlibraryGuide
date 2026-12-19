@@ -1,4 +1,7 @@
-# 道图书馆 · 统一候选版 v0.5（versionCode 5，未上线）
+# 道图书馆 · v0.6 手机实测分支
+[验收与构建说明](docs/手机实测-v0.6.md) · 同一找架签名、versionCode 6。只交付测试，门户和正式下载仍为 v0.5。不要把测试包自动发布。
+
+## 线上版本 v0.5（versionCode 5）
 唯一源码仓库 casterchenai/ARlibraryGuide。先读 [AGENTS.md](AGENTS.md) 和 [评审与验收](docs/统一评审-v0.5.md)。
 [安装包](dist/道图书馆-v0.5.apk) · SHA-256 bb282c8deda5584df0bcc973dfa6495d1aef20a9da790589869dd8e433b04a7e
 

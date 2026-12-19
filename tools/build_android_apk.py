@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 """Build the ARlibraryGuide Android APK (manual aapt2/javac/d8/apksigner pipeline)."""
 import os
+import hashlib
+import urllib.request
+from pathlib import Path
 import re
 import shutil
 import subprocess
@@ -11,7 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANDROID = os.path.join(ROOT, "app", "android")
 ASSETS = os.path.join(ROOT, "app", "assets")
 BUILD = os.path.abspath(os.environ.get("LIBRARY_ANDROID_BUILD_DIR") or os.path.join(ROOT, "build"))
-OUT = os.path.abspath(os.environ.get("LIBRARY_ANDROID_APK_OUT") or os.path.join(ROOT, "dist", "道图书馆-v0.5.apk"))
+OUT = os.path.abspath(os.environ.get("LIBRARY_ANDROID_APK_OUT") or os.path.join(ROOT, "dist", "道图书馆-v0.6.apk"))
 KEYSTORE = os.environ.get("LIBRARY_ANDROID_KEYSTORE") or os.path.join(ROOT, ".signing", "debug.keystore")
 
 # Priority: env ANDROID_SDK_ROOT / JAVA_HOME, then local android-build (handover workspace).
@@ -71,6 +74,21 @@ def main():
 
     resources = os.path.join(BUILD, "res.zip")
     run([AAPT2, "compile", "--dir", os.path.join(ANDROID, "res"), "-o", resources])
+    # Google ARCore 1.48.0, https://developers.google.com/ar/develop/terms
+    aar = Path(BUILD) / "arcore.aar"
+    if os.getenv("ARCORE_AAR"):
+        shutil.copyfile(os.environ["ARCORE_AAR"], aar)
+    else:
+        urllib.request.urlretrieve("https://dl.google.com/dl/android/maven2/com/google/ar/core/1.48.0/core-1.48.0.aar", aar)
+    if hashlib.sha256(aar.read_bytes()).hexdigest() != "219afa51796eb2ff12ce97706480ce5cf56d708eff68653ec0239536a722c265":
+        raise SystemExit("ARCore SDK digest mismatch")
+    with zipfile.ZipFile(aar) as z:
+        z.extractall(Path(BUILD) / "ar")
+    jar = os.path.join(BUILD, "ar", "classes.jar")
+    arres = os.path.join(BUILD, "ar.zip")
+    gen = os.path.join(BUILD,"generated")
+    os.makedirs(gen)
+    run([AAPT2,"compile","--dir",os.path.join(BUILD,"ar","res"),"-o",arres])
     unsigned = os.path.join(BUILD, "unsigned.apk")
     run([
         AAPT2, "link", "-o", unsigned,
@@ -79,10 +97,10 @@ def main():
         "-A", ASSETS,
         "--min-sdk-version", "24",
         "--target-sdk-version", "34",
-        resources,
+        "--java", gen, "--extra-packages","com.google.ar.core",resources,arres,
     ])
 
-    java_files = []
+    java_files = [str(f) for f in Path(gen).rglob("*.java")]
     for root, _, files in os.walk(os.path.join(ANDROID, "java")):
         for f in files:
             if f.endswith(".java"):
@@ -90,7 +108,7 @@ def main():
     run([
         JAVAC, "-encoding", "UTF-8", "-source", "8", "-target", "8",
         "-bootclasspath", ANDROID_JAR,
-        "-classpath", os.path.join(BUILD_TOOLS, "core-lambda-stubs.jar"),
+        "-classpath", jar+os.pathsep+os.path.join(BUILD_TOOLS, "core-lambda-stubs.jar"),
         "-d", classes,
     ] + java_files)
 
@@ -99,9 +117,11 @@ def main():
         for f in files:
             if f.endswith(".class"):
                 class_files.append(os.path.join(root, f))
-    run([D8, "--lib", ANDROID_JAR, "--min-api", "24", "--output", dex] + class_files)
+    run([D8, "--lib", ANDROID_JAR, "--min-api", "24", "--output", dex, jar] + class_files)
 
     with zipfile.ZipFile(unsigned, "a", zipfile.ZIP_DEFLATED) as z:
+        for lib in (Path(BUILD)/"ar"/"jni").glob("*/*.so"):
+            z.write(lib,"lib/"+lib.parent.name+"/"+lib.name)
         z.write(os.path.join(dex, "classes.dex"), "classes.dex")
 
     aligned = os.path.join(BUILD, "aligned.apk")

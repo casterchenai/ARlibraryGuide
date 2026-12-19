@@ -1,4 +1,7 @@
-# 道图书馆 · 统一版 0.7（versionCode 7）
+# 道图书馆 · 统一版 0.8（versionCode 8）
+[安装包](dist/道图书馆-v0.8.apk) · [Blender 导航和 AI 试排](docs/导航试排-v0.8.md) · SHA-256 e211be88f2e5648274770da5152a8c02f7044756e9245001ff7637e8c6269968
+
+## 历史：道图书馆 · 统一版 0.7（versionCode 7）
 [安装包](dist/道图书馆-v0.7.apk) · [排架助手与离线资料更新](docs/排架助手-v0.7.md) · SHA-256 e9b11ee37560bd4fc02a72a521d1f514b81932d828600e8c4fc1be36d768cec0
 
 ## 历史：道图书馆 · v0.6 手机实测分支

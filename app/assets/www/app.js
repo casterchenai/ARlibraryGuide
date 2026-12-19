@@ -42,7 +42,7 @@ const rad=Math.PI/180,plan=$('plan');
 function showPlan(flat){
   plan.hidden=!flat;$('model').hidden=flat;
   $('planToggle').textContent=flat?'看 3D':'平面图';
-  $('hint').textContent=flat?'平面布局 · 点柜选架，橙点为站位':'点架放大 · 拖动旋转 · 双指缩放 · 书脊为示意';
+  $('hint').textContent=flat?'平面布局 · 点柜选架，橙点为站位':'点架放大 · 拖动旋转 · 双指缩放 · 蓝色为目标层 · 桌柱示意';
   window.dispatchEvent(new Event('resize'));
 }
 window.flatOnly=()=>{ready=false;showPlan(true);$('hint').textContent='3D 不可用，已切换可点选的全馆平面图';};
@@ -76,6 +76,7 @@ plan.onclick=e=>{
 };
 let currentRecord=null;
 function resetRoute(){
+  $('aiCard').hidden=true;
   window.placing=false;station=null;currentRecord=null;
   $('arNote').hidden=$('anchor').hidden=$('cancelStand').hidden=true;
   $('stand').hidden=!$('proposed').hidden;

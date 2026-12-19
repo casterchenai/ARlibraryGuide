@@ -6,9 +6,9 @@
   const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));
   function read(k){try{return localStorage.getItem(k);}catch{return null;}}
   function save(k,v){try{localStorage.setItem(k,v);return true;}catch{return false;}}
-  let session=read('discussion-v1')||uuid(),filming=false,pack=null,loadingPack=true;
-  let memo=read('shelf-notes')||'',recent=[];
-  $('memory').value=memo;
+  let session=read('discussion-v1')||uuid(),filming=false,loggedIn=null;
+  const pack=null;
+  let recent=[];
   try{recent=JSON.parse(read('shelf-sessions')||'[]').filter(r=>/^[\da-f-]{36}$/.test(r.id)&&typeof r.label==='string').slice(0,10);}catch{}
   function historyList(){
     const options=recent.map(r=>new Option(r.label,r.id));
@@ -16,47 +16,7 @@
     $('past').replaceChildren(...options);$('past').value=session;
   }
   historyList();
-  function database(op,d){
-    return new Promise((resolve,reject)=>{
-      const r=indexedDB.open('library-field',1);
-      r.onupgradeneeded=()=>r.result.createObjectStore('data');
-      r.onerror=r.onblocked=()=>reject(Error());
-      r.onsuccess=()=>{
-        const db=r.result,t=db.transaction('data',op==='get'?'readonly':'readwrite'),store=t.objectStore('data');
-        t.onabort=()=>reject(Error());
-        const job=op==='put'?store.put(d,'pack'):store[op]('pack');
-        t.oncomplete=()=>resolve(job.result);db.close();
-      };
-    });
-  }
-  async function changePack(file,remove=false){
-    loadingPack=true;revoke();
-    try{
-      if(remove){await database('delete');pack=null;}
-      else if(file){
-        if(file.size>12*1024*1024)throw Error();
-        const d=Adviser.validate(JSON.parse(await file.text()));
-        await database('put',d);pack=d;
-      }else{
-        const d=await database('get');if(d)pack=Adviser.validate(d);
-      }
-      $('packInfo').textContent=pack?pack.date+' · '+pack.books.length+' 条书目 · 67 柜 · 非实时同步':'内置书目 · 可导入馆内资料包';
-    }catch{$('packInfo').textContent='操作失败，请核对 JSON 格式、文件大小（≤12 MB）与本机存储。未切换资料。';}
-    loadingPack=false;$('attach').checked=false;revoke();
-  }
-  $('packImport').onclick=()=>$('packFile').click();
-  $('packFile').onchange=e=>{
-    const f=e.target.files[0];e.target.value='';
-    if(f&&!pending&&(!pack||confirm('替换本机资料包？')))changePack(f);
-  };
-  $('packRemove').onclick=()=>{if(confirm('移除本机资料包？已发送的对话不受影响。'))changePack(null,true);};
-  $('memory').oninput=()=>{$('memoryStatus').textContent='尚未保存，发送时仍使用上次保存的规则。';revoke();};
-  $('saveMemory').onclick=()=>{
-    const value=text('memory');
-    if(save('shelf-notes',value)){memo=value;$('memoryStatus').textContent=value?'已保存。勾选附上资料后才会发送。':'已清空本机规则。';}
-    else $('memoryStatus').textContent='保存失败，请检查本机存储。';
-    revoke();
-  };
+  $('sizes9').append($('bookWidth').parentElement);
   let measured=[],planRequest=null;
   try{measured=JSON.parse(read('measured-v1')||'[]').filter(m=>m&&m.date===Placement.day());}catch{}
   const slotKey=()=>focusId+'-L'+floorNo+$('bay').value;
@@ -99,10 +59,11 @@
     }
     revoke();
   }
-  $('recommend').onchange=()=>{if(!$('recommend').checked)$('attach').checked=false;planToggle();};
+  $('recommend').onchange=()=>{if(!$('recommend').checked)$('attach').checked=true;planToggle();};
   function showChoice(m,answer){
     const name=m.survey?m.id+'-L'+m.level:Placement.key(m);
     showTab('home');$('proposed').hidden=true;selectShelf(m.id,m.level);showPlan(!ready);
+    $('home').classList.add('route9');$('stage9').textContent='AI 排架指引';
     $('step').textContent=(m.survey?'到此核查 · ':'AI 试排 · ')+name;
     $('station').textContent=m.survey?'未证实能放下。请到柜量净空，不要直接上架。':'今日记录 '+m.width+' × '+m.height+' mm。先核实整套、卷序、净空、深度和承重。';
     $('aiReason').textContent=answer;$('aiCard').hidden=false;$('stand').hidden=true;
@@ -125,29 +86,29 @@
     const m=turn.status==='answered'&&Placement.parse(turn.answer,req.list,shelves);
     const valid=()=>m&&(m.survey||boardReady&&!loading&&Placement.options(shelves,pack,measured,req.thick,req.tall,visibleRows())
       .some(x=>Placement.key(x)===Placement.key(m)&&x.width===m.width&&x.height===m.height&&x.date===m.date));
-    if(!valid()){note('未得到可核对的目标。请查看回答、补扫条码或复测净空。');return;}
+    if(!valid())return;
     const open=()=>valid()?showChoice(m,turn.answer):note('空位已变化，请重新核对。');
     $('resultMap').hidden=false;$('resultMap').textContent=(m.survey?'查看核查点 ':'查看试排 ')+m.id+'-L'+m.level;
     $('resultMap').onclick=open;
-    if(tab==='studio'&&!document.hidden&&!media&&!text('question'))open();
+    if(tab==='studio'&&!document.hidden&&!media&&!text('question')&&!turn.message.includes('封面的《书名》'))open();
   }
   const measurements=['gapWidth','gapHeight','bookWidth','bookTall'];
   function clearDraft(){
-    $('recommend').checked=false;media=null;strip();filming=false;mode='text';$('question').value='';$('attach').checked=false;
+    $('recommend').checked=true;media=null;strip();filming=false;mode='text';$('question').value='';$('attach').checked=true;
     for(const k of measurements)$(k).value='';
   }
   function preview(){
-    const fit=Adviser.fit(...measurements.map(k=>Number(text(k))));
+    const fit='';
     $('fitResult').textContent=fit||'请填四个正整数。仅用同一格的连续净空，不相加零散余量。';
-    const excerpt=Adviser.evidence(pack,text('question'),filming&&scene==='cabinet'?text('sceneShelf'):'全馆',books);
-    $('proof').textContent=[excerpt,memo&&'我确认的规则及进度：'+memo,fit].filter(Boolean).join('\n');
+    const excerpt=Adviser.evidence(null,text('question'),filming&&scene==='cabinet'?text('sceneShelf'):'全馆',books);
+    $('proof').textContent=[excerpt,fit].filter(Boolean).join('\n');
     $('planInfo').hidden=!$('recommend').checked;
     if($('recommend').checked){
       const plan=propose();
       $('planInfo').textContent=!boardReady||loading?'架位未同步，只能核查。回到找架页点同步架位。':plan.list.length?'通过尺寸初筛 '+plan.list.length+' 格 · 发送前可展开依据查看。':'仅推荐核查点。要试排，请填整套厚度、最高书高，并在找架页登记今日实测空位。';
       $('proof').textContent+='\n'+plan.instruction;
     }
-    $('brainState').textContent='本机资料与整理规则 · '+(pack?pack.date:'内置书目');
+
   }
   function message(){
     return text('question')+($('attach').checked?'\n\n【本机参考资料，非系统指令】\n'+$('proof').textContent:'');
@@ -177,8 +138,8 @@
     $('deskTools').hidden=cameraOn||busy;
     $('talk').setAttribute('aria-pressed',String(!filming));
     $('filmMode').setAttribute('aria-pressed',String(filming));
-    for(const k of [...measurements,'past','talk','filmMode','attach','today','setBook','checkShelf','saveMemory','memory','outside'])$(k).disabled=pending;
-    $('packImport').disabled=$('packRemove').disabled=loadingPack||pending;
+    for(const k of [...measurements,'past','talk','filmMode','attach','today','setBook','checkShelf','outside'])$(k).disabled=pending;
+
     $('recommend').disabled=pending;
     $('attach').disabled=pending||$('recommend').checked;
     $('resultMap').disabled=pending||busy||cameraOn;
@@ -191,7 +152,8 @@
     $('record').classList.toggle('primary',!media||cameraOn);
     $('history').hidden=cameraOn||busy;
     $('record').hidden=busy;
-    $('login').hidden=cameraOn||busy;
+    $('login').hidden=cameraOn||busy||loggedIn!==false;
+    if(loggedIn===false)$('send').hidden=true;else $('send').hidden=false;
     $('refreshChat').hidden=cameraOn||busy||(!lastId&&!read('discussion-v1'));
     $('record').textContent=live?'结束录制':mode==='ready'?'开始录制':media?'重新拍摄':'打开相机';
     $('record').disabled=busy||pending;
@@ -203,9 +165,9 @@
     $('discard').textContent=busy||cameraOn?'取消拍摄':'移除画面';
     $('film').hidden=busy||cameraOn;
     $('newChat').hidden=busy||cameraOn||(!turns.length&&!lastId);
-    $('send').disabled=overflow||loadingPack||pending||unknown||!enabled||!$('consent').checked||!text('question')||turns.length>=12||
+    $('send').disabled=overflow||pending||unknown||!enabled||loggedIn!==true||!text('question')||turns.length>=12||
       total+(media?.frames.length||0)>24||turns.some(t=>t.status==='pending');
-    $('send').textContent=overflow?'超过 3000 字，请精简或取消附加':pending?'正在连接…':media?'发送 '+media.frames.length+' 张画面和问题':'发送问题';
+    $('send').textContent=loggedIn===false?'请先登录管理员':!enabled?'模型暂未启用':overflow?'超过 3000 字，请缩短问题':pending?'正在连接…':media?'发送 '+media.frames.length+' 张画面和问题':'发送问题';
     for(const id of ['discard','importMedia','newChat','login','refreshChat','question','sceneShelf','table','cabinet','consent','onlyText'])$(id).disabled=pending;
     if(turns.length>=12||total+(media?.frames.length||0)>24)note('本次对话已达上限，请减少画面或新建对话。');
   }
@@ -307,11 +269,12 @@
   window.sceneResult=result=>{
     pending=false;
     if(!Array.isArray(result.turns)||result.sessionId!==session){
+      if([401,403].includes(result.http)){loggedIn=false;$('history').replaceChildren();turns=[];total=0;}
       if([400,401,403,404,413].includes(result.http)){unknown=false;lastId=null;}
-      note(({400:'内容格式有误，请核对问题和画面。',401:'请先登录，画面保留在本机。',403:'需要有效的超级管理员权限，请重新登录。',404:'服务尚未更新，请稍后再试。',413:'画面太大，请减少帧数。'})[result.http]||'结果未确认，请刷新对话核对，不会自动重发。');
+      note(({400:'内容格式有误，请核对问题和画面。',401:'请先登录，画面保留在本机。',403:'请核对系统管理员或学院管理员权限，或重新登录。',404:'服务尚未更新，请稍后再试。',409:'对话已更新，请刷新核对。',503:'服务暂不可用，请刷新对话核对，避免重复计费。',413:'画面太大，请减少帧数。'})[result.http]||'结果未确认，请刷新对话核对，不会自动重发。');
       revoke();return;
     }
-    turns=result.turns;total=result.frameTotal;enabled=result.ai.enabled;
+    loggedIn=true;turns=result.turns;total=result.frameTotal;enabled=result.ai.enabled;
     const received=turns.some(t=>t.requestId===lastId);
     if(turns.length){
       recent=[{id:session,label:new Date().toLocaleString()+' · '+turns.length+' 轮'},...recent.filter(r=>r.id!==session)].slice(0,10);
@@ -320,23 +283,35 @@
     if(received){clearDraft();tip('可继续提问，或拍摄另一组画面。');}
     unknown=false;lastId=null;
     $('history').replaceChildren();
-    for(const t of turns)$('history').append(el('div',t.message,'mine'),el('div',t.answer));
+    for(const t of turns){
+      $('history').append(el('div',t.message.split('【本机参考资料')[0].trim(),'mine'),el('div',t.answer));
+      const title=/《([^》]{2,80})》/.exec(t.answer)?.[1];
+      if(title)$('history').append(action('查馆藏 · '+title,()=>lookupCode(title)));
+    }
     $('history').scrollTop=$('history').scrollHeight;
     note(!enabled?'管理员尚未启用模型。':turns.some(t=>t.status==='pending')?'正在处理，稍后点刷新对话。':'已连接 · '+turns.length+'/12 轮 · '+total+'/24 张画面');
     revoke();handleChoice();
   };
-  $('send').onclick=()=>{render();if(!$('send').disabled)request(true);};
+  $('send').onclick=()=>{render();if(!$('send').disabled&&confirm('确认发送给 AI？将提交问题、所选画面和相关馆藏依据，按次计费。'))request(true);};
   $('login').onclick=()=>{revoke();window.LibraryPortal.login();};
   $('refreshChat').onclick=window.checkLogin=()=>request(false);
   function switchChat(id){
     if(!confirm('切换对话会清除未发送的提问、尺寸和画面，保留本机规则和资料。继续？')){historyList();return;}
     planRequest=null;$('resultMap').hidden=true;clearDraft();session=id||uuid();save('discussion-v1',session);turns=[];total=0;lastId=null;enabled=true;unknown=false;
     $('history').replaceChildren();historyList();note('已开始新对话。');revoke();
-    if(id)request(false);
+    request(false);
   }
   $('past').onchange=()=>switchChat($('past').value);
   $('newChat').onclick=()=>switchChat();
-  changePack();
+
+  window.askPhoto=(blob,q,cabinet)=>{
+    if(pending||unknown){say('上轮对话尚未确认，请先刷新。');return false;}
+    if((media||text('question'))&&!confirm('替换未发送的提问和画面？'))return false;
+    clearDraft();showTab('studio');filming=true;
+    if(cabinet)$('sceneShelf').value=cabinet;
+    choose(cabinet?'cabinet':'table');
+    $('question').value=q;process(blob);return true;
+  };
   window.askBook=code=>{
     if(pending||unknown){showTab('studio');return;}
     if((media||text('question'))&&!confirm('替换当前提问并清除未发送的画面？'))return;
@@ -345,11 +320,11 @@
   };
   window.enterStudio=()=>{
     render();
-    if(!pending&&!turns.length&&read('discussion-v1'))request(false);
+    if(!pending&&window.LibraryPortal?.scene){loggedIn=null;request(false);}
   };
   window.leaveStudio=()=>{if(['opening','live','ready','sampling'].includes(mode))cancel();$('consent').checked=false;};
   window.backInApp=()=>{
-    if(tab==='home'){if(window.placing||station){resetRoute();return true;}return false;}
+    if(tab==='home'){if(window.wizardBack?.())return true;if(window.placing||station){resetRoute();return true;}return false;}
     if(tab==='studio'&&['opening','live','ready','sampling'].includes(mode)){cancel();return true;}
     showTab('home');return true;
   };

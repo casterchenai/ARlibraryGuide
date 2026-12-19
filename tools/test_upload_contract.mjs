@@ -49,7 +49,7 @@ test('APP owns camera, review, chat and content picker; portal only handles sign
   const client=read('../app/android/java/com/gddaojiao/shelfguide/SceneClient.java');
   assert.ok(main.includes('@JavascriptInterface public void scene('));
   assert.ok(studio.includes('new MediaRecorder(')&&studio.includes('sampleSceneFile('));
-  assert.ok(studio.includes('audio:false')&&studio.includes("!$('consent').checked"));
+  assert.ok(studio.includes('audio:false')&&studio.includes("!$('send').disabled&&confirm('确认发送给 AI？")&&studio.includes("按次计费。'))request(true)"));
   assert.ok(client.includes('setInstanceFollowRedirects(false)')&&client.includes('x-policy-csrf'));
   assert.ok(client.includes('https://gddaoist.org.cn/api/library/shelf-planning'));
   assert.ok(main.includes('Intent.ACTION_OPEN_DOCUMENT')&&main.includes('"content".equals(uri.getScheme())'));
@@ -61,7 +61,7 @@ test('APP owns camera, review, chat and content picker; portal only handles sign
   assert.ok(!portal.includes('RESOURCE_AUDIO_CAPTURE'));
   assert.ok(!portal.includes('addJavascriptInterface'));
   assert.ok(html.includes('data-tab="studio"')); assert.ok(!js.includes('openScene()'));
-  assert.ok(read('../app/android/AndroidManifest.xml').includes('android:versionCode="8"'));
+  assert.ok(read('../app/android/AndroidManifest.xml').includes('android:versionCode="9"'));
 });
 
 test('Code 39 optical decode preserves zeros and matches one catalog copy', async () => {
@@ -151,4 +151,14 @@ test('AI selection must be one exact final marker tied to a candidate or a surve
   for(const t of ['【建议:A01-L2右】','【核查:B27-L6】','【核查:A41-L1】','【建议:A01-L2左】\n其他','【待核】\n【建议:A01-L2左】','A01-L2左']){
     assert.equal(parse(t),null);
   }
+});
+
+test('guided photo uses a fixed first-party endpoint with verified upload response',()=>{
+  const read=file=>readFileSync(new URL('../app/'+file,import.meta.url),'utf8');
+  const wizard=read('assets/www/wizard.js');
+  const client=read('android/java/com/gddaojiao/shelfguide/SceneClient.java');
+  assert.ok(client.includes('BASE+"/mobile"')&&client.includes('setInstanceFollowRedirects(false)'));
+  for(const s of ['station:pos','points:[...points]','photo,overlay','r.requestId!==body.requestId','选择下一个书柜','ctx.closePath()'])assert.ok(wizard.includes(s));
+  assert.ok(!read('assets/www/index.html').includes('data-tab="collect"'));
+  assert.ok(!read('assets/www/studio.js').includes('changePack('));
 });

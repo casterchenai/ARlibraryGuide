@@ -7,7 +7,9 @@ function el(tag,content,cls=''){
 }
 function action(label,fn){const b=el('button',label);b.onclick=fn;return b;}
 function showTab(next){
+  if(window.wizardBusy?.())return;
   if(tab==='studio'&&next==='studio')return;
+  if(tab==='home'&&!$('wizard').hidden){window.stopWizard();resetRoute();}
   if(tab==='home'&&next!=='home'&&next!=='guide'&&(window.placing||station||!$('aiCard').hidden))resetRoute();
   if(tab==='studio'&&next!=='studio')window.leaveStudio?.();
   window.endBearing?.();$('cal').hidden=$('cross').hidden=true;
@@ -20,7 +22,7 @@ function showTab(next){
   for(const button of document.querySelectorAll('nav button'))button.classList.toggle('on',button.dataset.tab===next);
   for(const section of $('collect').children)section.hidden=(next==='records')!==section.contains($('count'));
   if(next==='home'){drawShelf();window.dispatchEvent(new Event('resize'));}
-  if(next==='search')searchBooks();
+  if(next==='search'){$('resumeOld').hidden=!rows.length;searchBooks();}
   window.scrollTo(0,0);
   if(next==='records')$('count').scrollIntoView();
 }
@@ -43,6 +45,9 @@ function visibleRows(){
 }
 function drawShelf(){
   const s=shelfAt(focusId);if(!s)return;
+  $('measureLevels').replaceChildren(...Array.from({length:s.levels},(_,i)=>{
+    const b=action((i+1)+'层',()=>selectShelf(s.id,i+1));b.classList.toggle('active',i+1===floorNo);return b;
+  }));
   $('mark').textContent=area(focusId)+' · '+focusId;
   $('place').textContent=focusId+' · 第 '+floorNo+' 层';
   $('levels').replaceChildren();$('shelfBooks').replaceChildren();
@@ -98,12 +103,12 @@ function entry(book,r){
       card.append(el('p','分类参考 · '+zone[0]+'（非实测架位）'));
       for(const id of zone[1].slice(0,3))bar.append(action(id,()=>{showTab('home');selectShelf(id);}));
     }else card.append(el('p','尚无实测位置'));
-    bar.append(action('补位置',()=>register(false,book)));
+
   }
   if(book){
     bar.append(action('请 AI 排架',()=>askBook(book.i)));
     if(!r||r.kind==='未上架图书')bar.append(action('拟上架',()=>{
-      showTab('home');resetRoute();$('proposed').hidden=false;$('stand').hidden=true;
+      showTab('home');resetRoute();$('home').classList.add('route9');$('stage9').textContent='拟上架';$('proposed').hidden=false;$('stand').hidden=true;
       $('proposedTitle').textContent=book.i+' · '+book.t+'。请选目标柜、层和站位。手选仅为计划，不改台账。';
       $('cancelGoal').onclick=()=>{$('proposed').hidden=true;resetRoute();};
       $('confirmGoal').onclick=()=>{
@@ -115,6 +120,7 @@ function entry(book,r){
   }
   card.append(bar);return card;
 }
+$('resumeOld').onclick=()=>showTab('records');
 let forceCopy=false;
 function searchBooks(){
   const q=text('lookup').toLowerCase().replace(/[-\s]/g,'');
@@ -133,7 +139,7 @@ function searchBooks(){
   function more(){for(const args of found.slice(page,page+20))$('results').append(entry(...args));page+=20;
     if(page<found.length){const b=action('显示更多',()=>{b.remove();more();});$('results').append(b);}}
   more();
-  if(!found.length)$('results').append(el('p',q?'未找到，可切到现场补录。':'输入书名或扫描条码查找馆藏，也可输入架号。'));
+  if(!found.length)$('results').append(el('p',q?'未找到。请在桌面 RFID 读写器完成磁条、ISBN 和馆藏条码绑定，等待书目更新。':'输入书名或扫描条码查找馆藏，也可输入架号。'));
 }
 $('lookup').oninput=()=>{forceCopy=false;searchBooks();};
 function lookupCode(code,copy=false){forceCopy=copy;$('lookup').value=code;showTab('search');}
@@ -150,7 +156,7 @@ async function guide(r){
   $('target').className='';
   if(r)$('target').append(el('div',r.status==='pending'?'未核验':'已核验',r.status));
   $('direction').textContent='相机叠加提示，不自动定位。请核对架签 '+focusId+'，再从上往下数层。';
-  $('backMap').textContent='返回书架';$('backMap').onclick=()=>showTab('home');$('arrive').textContent='到架登记';$('arrive').hidden=false;$('arrive').onclick=()=>register();
+  $('backMap').textContent='返回书架';$('backMap').onclick=()=>showTab('home');$('arrive').textContent='返回书柜';$('arrive').hidden=false;$('arrive').onclick=()=>showTab('home');
   $('arrive').hidden=true;window.beginBearing?.(r);
   const id=token;
   try{const cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});

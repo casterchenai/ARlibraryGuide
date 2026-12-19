@@ -34,6 +34,7 @@ final class SceneClient {
             for (int i=1; c.getHeaderField(i)!=null; i++) {
                 if ("Set-Cookie".equalsIgnoreCase(c.getHeaderFieldKey(i))) cookies.setCookie(url,c.getHeaderField(i));
             }
+            cookies.flush();
             try (InputStream in=c.getInputStream()) {
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream();
                 byte[] block=new byte[8192]; int n;
@@ -45,6 +46,15 @@ final class SceneClient {
             }
         } finally { c.disconnect(); }
     }
+    static JSONObject capture(String body) throws Exception {
+        if (body==null || body.length()>6291456) return new JSONObject().put("http",413);
+        JSONObject access=call(BASE+"/mobile",null,null);
+        if (!access.optBoolean("canWrite")) return new JSONObject().put("http",access.optInt("http",403));
+        if (body.isEmpty()) return new JSONObject().put("authenticated",true).put("enabled",access.optBoolean("enabled"));
+        byte[] bytes=body.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length>6291456) return new JSONObject().put("http",413);
+        return call(BASE+"/mobile",bytes,access.getString("csrf"));
+    }
     static JSONObject run(String session, String body) throws Exception {
         if (session == null || !session.matches("[0-9a-f-]{36}") || body == null || body.length()>6291456) throw new IOException();
         if (body.isEmpty()) return call(SCENE+"?session="+session,null,null);
@@ -52,7 +62,7 @@ final class SceneClient {
         if (!session.equals(input.getString("sessionId")) || !input.getBoolean("consentToConfiguredProvider")) throw new IOException();
         byte[] data=body.getBytes(StandardCharsets.UTF_8);
         if (data.length>6291456) return new JSONObject().put("http",413);
-        JSONObject access=call(BASE,null,null);
+        JSONObject access=call(BASE+"/mobile",null,null);
         if (!access.optBoolean("canWrite")) return new JSONObject().put("http",access.optInt("http",403));
         return call(SCENE,data,access.getString("csrf"));
     }

@@ -220,6 +220,24 @@ public class MainActivity extends Activity {
                 },"library-discussion").start();
             });
         }
+        private boolean uploadingAnchor;
+        @JavascriptInterface public void anchorPhoto(final String body) {
+            runOnUiThread(() -> {
+                if (!localPage(webView.getUrl()) || uploadingAnchor) return;
+                uploadingAnchor=true;
+                new Thread(() -> {
+                    JSONObject result;
+                    try { result=SceneClient.capture(body); }
+                    catch(Exception e) { result=new JSONObject(); }
+                    final String json=JSONObject.quote(result.toString());
+                    runOnUiThread(() -> {
+                        uploadingAnchor=false;
+                        if (!isDestroyed() && localPage(webView.getUrl()))
+                            webView.evaluateJavascript("window.anchorResult(JSON.parse("+json+"))",null);
+                    });
+                },"library-anchor").start();
+            });
+        }
         @JavascriptInterface public void compass(boolean enabled) {
             runOnUiThread(() -> {
                 if (localPage(webView.getUrl())) listen(enabled);
@@ -282,7 +300,7 @@ public class MainActivity extends Activity {
             chooser.onReceiveValue(uri!=null && "content".equals(uri.getScheme()) ? new Uri[]{uri} : null);
             chooser=null;
         }
-        if (code==2004) webView.evaluateJavascript("window.checkLogin && window.checkLogin()",null);
+        if (code==2004) webView.evaluateJavascript("window.afterLogin && window.afterLogin()",null);
         if (code == 2002) {
             if (result != RESULT_OK || exportData == null || intent == null || intent.getData() == null || !"content".equals(intent.getData().getScheme())) { exportDone(false); return; }
             final String data = exportData;

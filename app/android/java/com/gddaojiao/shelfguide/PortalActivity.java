@@ -56,7 +56,7 @@ public class PortalActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
-                if (getIntent().getBooleanExtra("login", false) && trusted(url) && "/portal".equals(Uri.parse(url).getPath())) finish();
+                if (getIntent().getBooleanExtra("login", false) && trusted(url) && "/portal".equals(Uri.parse(url).getPath())) { CookieManager.getInstance().flush(); finish(); }
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return navigate(r.getUrl().toString()); }
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return navigate(url); }

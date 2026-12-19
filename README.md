@@ -1,4 +1,7 @@
-# 道图书馆 · 统一版 0.8（versionCode 8）
+# 道图书馆 · 统一版 0.9（versionCode 9）
+[安装包](dist/道图书馆-v0.9.apk) · [采集向导](docs/采集向导-v0.9.md) · SHA-256 091bd5641fb61672baa5c02f3f424ff91f27d21a7a801b95256fd8197037f7a2
+
+## 历史：道图书馆 · 统一版 0.8（versionCode 8）
 [安装包](dist/道图书馆-v0.8.apk) · [Blender 导航和 AI 试排](docs/导航试排-v0.8.md) · SHA-256 e211be88f2e5648274770da5152a8c02f7044756e9245001ff7637e8c6269968
 
 ## 历史：道图书馆 · 统一版 0.7（versionCode 7）

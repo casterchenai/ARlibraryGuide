@@ -57,9 +57,83 @@
     else $('memoryStatus').textContent='保存失败，请检查本机存储。';
     revoke();
   };
+  let measured=[],planRequest=null;
+  try{measured=JSON.parse(read('measured-v1')||'[]').filter(m=>m&&m.date===Placement.day());}catch{}
+  const slotKey=()=>focusId+'-L'+floorNo+$('bay').value;
+  function refreshBay(){
+    const s=shelfAt(focusId);if(!s)return;
+    const slots=s.levelBays[floorNo-1]===2?['左','右']:['整'];
+    if($('bay').dataset.where!==focusId+'-'+floorNo){
+      $('bay').dataset.where=focusId+'-'+floorNo;
+      $('bay').replaceChildren(...slots.map(x=>new Option(x+'格',x)));
+    }
+    const m=measured.find(v=>Placement.key(v)===slotKey()&&Placement.valid(v,s));
+    $('spanW').value=m?.width||'';$('spanH').value=m?.height||'';
+    $('measureLabel').textContent='登记连续空位 · '+focusId+' 第 '+floorNo+' 层';
+    $('measureInfo').textContent=m?'本机已登记 '+slotKey()+' · '+m.width+' × '+m.height+' mm':'从上往下数层，面对书柜分左右；请量单格实际连续净空。';
+  }
+  $('bay').onchange=refreshBay;
+  window.addEventListener('shelfChosen',refreshBay);
+  window.addEventListener('boardChanged',()=>{if(!$('measure').open)refreshBay();});
+  $('measure').ontoggle=()=>{if(!$('measure').open)refreshBay();};
+  function recordSpan(closed){
+    const m={id:focusId,level:floorNo,slot:$('bay').value,width:Number(text('spanW')),height:Number(text('spanH')),date:Placement.day(),closed};
+    if(!closed&&!Placement.valid(m,shelfAt(focusId))){$('measureInfo').textContent='请核对分格和尺寸，填入有效的整毫米数，不能超过柜宽。';return;}
+    if(closed){m.width=m.height=0;}
+    const next=[...measured.filter(v=>v.date===m.date&&Placement.key(v)!==Placement.key(m)),m];
+    if(!save('measured-v1',JSON.stringify(next))){$('measureInfo').textContent='保存失败，请检查存储。';return;}
+    measured=next;refreshBay();revoke();if(!$('aiCard').hidden)resetRoute();
+    if(closed)$('measureInfo').textContent='已停用该空位，复测后可重新登记。';
+  }
+  $('saveSpan').onclick=()=>recordSpan(false);
+  $('closeSpan').onclick=()=>recordSpan(true);
+  function propose(){
+    const thick=Number(text('bookWidth')),tall=Number(text('bookTall'));
+    const list=boardReady&&!loading?Placement.options(shelves,pack,measured,thick,tall,visibleRows()):[];
+    return {list,instruction:Placement.prompt(list,thick,tall)};
+  }
+  function planToggle(){
+    if($('recommend').checked){
+      $('attach').checked=true;$('spaceBox').open=true;
+      if(!text('question'))$('question').value='请辨认本轮书本，核对套书并推荐柜层。';
+    }
+    revoke();
+  }
+  $('recommend').onchange=()=>{if(!$('recommend').checked)$('attach').checked=false;planToggle();};
+  function showChoice(m,answer){
+    const name=m.survey?m.id+'-L'+m.level:Placement.key(m);
+    showTab('home');$('proposed').hidden=true;selectShelf(m.id,m.level);showPlan(!ready);
+    $('step').textContent=(m.survey?'到此核查 · ':'AI 试排 · ')+name;
+    $('station').textContent=m.survey?'未证实能放下。请到柜量净空，不要直接上架。':'今日记录 '+m.width+' × '+m.height+' mm。先核实整套、卷序、净空、深度和承重。';
+    $('aiReason').textContent=answer;$('aiCard').hidden=false;$('stand').hidden=true;
+    $('goAI').textContent=m.survey?'去核查 · 标记站位':'已核实整套能放 · 标记站位';
+    $('goAI').onclick=()=>{
+      if(!m.survey&&(!boardReady||loading||m.date!==Placement.day()||visibleRows().some(r=>r.location===m.id+'-L'+m.level&&r.status==='pending'&&r.kind!=='未上架图书'))){
+        $('station').textContent='架位未同步、有待审记录或测量过期，请复核。';return;
+      }
+      $('aiCard').hidden=true;startRoute(null);
+    };
+    $('backAI').onclick=()=>{resetRoute();showTab('studio');};
+    if(!m.survey){$('bay').value=m.slot;refreshBay();window.dispatchEvent(new CustomEvent('goalBay',{detail:m.slot}));}
+    window.scrollTo(0,0);
+  }
+  function handleChoice(){
+    const req=planRequest;if(!req)return;
+    const turn=turns.find(t=>t.requestId===req.id);
+    if(!turn||turn.status==='pending')return;
+    planRequest=null;
+    const m=turn.status==='answered'&&Placement.parse(turn.answer,req.list,shelves);
+    const valid=()=>m&&(m.survey||boardReady&&!loading&&Placement.options(shelves,pack,measured,req.thick,req.tall,visibleRows())
+      .some(x=>Placement.key(x)===Placement.key(m)&&x.width===m.width&&x.height===m.height&&x.date===m.date));
+    if(!valid()){note('未得到可核对的目标。请查看回答、补扫条码或复测净空。');return;}
+    const open=()=>valid()?showChoice(m,turn.answer):note('空位已变化，请重新核对。');
+    $('resultMap').hidden=false;$('resultMap').textContent=(m.survey?'查看核查点 ':'查看试排 ')+m.id+'-L'+m.level;
+    $('resultMap').onclick=open;
+    if(tab==='studio'&&!document.hidden&&!media&&!text('question'))open();
+  }
   const measurements=['gapWidth','gapHeight','bookWidth','bookTall'];
   function clearDraft(){
-    media=null;strip();filming=false;mode='text';$('question').value='';$('attach').checked=false;
+    $('recommend').checked=false;media=null;strip();filming=false;mode='text';$('question').value='';$('attach').checked=false;
     for(const k of measurements)$(k).value='';
   }
   function preview(){
@@ -67,6 +141,12 @@
     $('fitResult').textContent=fit||'请填四个正整数。仅用同一格的连续净空，不相加零散余量。';
     const excerpt=Adviser.evidence(pack,text('question'),filming&&scene==='cabinet'?text('sceneShelf'):'全馆',books);
     $('proof').textContent=[excerpt,memo&&'我确认的规则及进度：'+memo,fit].filter(Boolean).join('\n');
+    $('planInfo').hidden=!$('recommend').checked;
+    if($('recommend').checked){
+      const plan=propose();
+      $('planInfo').textContent=!boardReady||loading?'架位未同步，只能核查。回到找架页点同步架位。':plan.list.length?'通过尺寸初筛 '+plan.list.length+' 格 · 发送前可展开依据查看。':'仅推荐核查点。要试排，请填整套厚度、最高书高，并在找架页登记今日实测空位。';
+      $('proof').textContent+='\n'+plan.instruction;
+    }
     $('brainState').textContent='本机资料与整理规则 · '+(pack?pack.date:'内置书目');
   }
   function message(){
@@ -99,6 +179,9 @@
     $('filmMode').setAttribute('aria-pressed',String(filming));
     for(const k of [...measurements,'past','talk','filmMode','attach','today','setBook','checkShelf','saveMemory','memory','outside'])$(k).disabled=pending;
     $('packImport').disabled=$('packRemove').disabled=loadingPack||pending;
+    $('recommend').disabled=pending;
+    $('attach').disabled=pending||$('recommend').checked;
+    $('resultMap').disabled=pending||busy||cameraOn;
     const before=$('proof').textContent;preview();
     if($('attach').checked&&before!==$('proof').textContent)$('consent').checked=false;
     const overflow=message().length>3000;
@@ -213,7 +296,10 @@
     if(pending||!window.LibraryPortal?.scene){note('请在道图书馆 APP 中打开。');return;}
     const data=send?{action:'send',sessionId:session,requestId:uuid(),baseTurn:turns.length,scene:media?scene:'general',
       shelfId:media&&scene==='cabinet'?text('sceneShelf'):null,message:message(),media:media||undefined,consentToConfiguredProvider:true}:null;
-    if(send){lastId=data.requestId;unknown=true;}
+    if(send){
+      lastId=data.requestId;unknown=true;$('resultMap').hidden=true;
+      planRequest=$('recommend').checked?{id:lastId,list:propose().list,thick:Number(text('bookWidth')),tall:Number(text('bookTall'))}:null;
+    }
     pending=true;save('discussion-v1',session);
     note(send?'等待 AI 回答，请勿重复发送。':'正在读取本次对话…');render();
     window.LibraryPortal.scene(session,data?JSON.stringify(data):'');
@@ -237,14 +323,14 @@
     for(const t of turns)$('history').append(el('div',t.message,'mine'),el('div',t.answer));
     $('history').scrollTop=$('history').scrollHeight;
     note(!enabled?'管理员尚未启用模型。':turns.some(t=>t.status==='pending')?'正在处理，稍后点刷新对话。':'已连接 · '+turns.length+'/12 轮 · '+total+'/24 张画面');
-    revoke();
+    revoke();handleChoice();
   };
   $('send').onclick=()=>{render();if(!$('send').disabled)request(true);};
   $('login').onclick=()=>{revoke();window.LibraryPortal.login();};
   $('refreshChat').onclick=window.checkLogin=()=>request(false);
   function switchChat(id){
     if(!confirm('切换对话会清除未发送的提问、尺寸和画面，保留本机规则和资料。继续？')){historyList();return;}
-    clearDraft();session=id||uuid();save('discussion-v1',session);turns=[];total=0;lastId=null;enabled=true;unknown=false;
+    planRequest=null;$('resultMap').hidden=true;clearDraft();session=id||uuid();save('discussion-v1',session);turns=[];total=0;lastId=null;enabled=true;unknown=false;
     $('history').replaceChildren();historyList();note('已开始新对话。');revoke();
     if(id)request(false);
   }
@@ -255,7 +341,7 @@
     if(pending||unknown){showTab('studio');return;}
     if((media||text('question'))&&!confirm('替换当前提问并清除未发送的画面？'))return;
     clearDraft();showTab('studio');choose('table');
-    $('question').value='馆藏条码：'+code+'。请核对位置与套书线索，建议如何排架。';revoke();
+    $('question').value='馆藏条码：'+code+'。请核对位置与套书线索，建议如何排架。';$('recommend').checked=true;planToggle();
   };
   window.enterStudio=()=>{
     render();

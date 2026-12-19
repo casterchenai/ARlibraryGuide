@@ -8,7 +8,7 @@ function el(tag,content,cls=''){
 function action(label,fn){const b=el('button',label);b.onclick=fn;return b;}
 function showTab(next){
   if(tab==='studio'&&next==='studio')return;
-  if(tab==='home'&&next!=='home'&&next!=='guide'&&(window.placing||station))resetRoute();
+  if(tab==='home'&&next!=='home'&&next!=='guide'&&(window.placing||station||!$('aiCard').hidden))resetRoute();
   if(tab==='studio'&&next!=='studio')window.leaveStudio?.();
   window.endBearing?.();$('cal').hidden=$('cross').hidden=true;
   stop();$('live').srcObject=null;$('lens').append($('live'));

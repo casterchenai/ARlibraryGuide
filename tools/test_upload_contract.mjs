@@ -61,7 +61,7 @@ test('APP owns camera, review, chat and content picker; portal only handles sign
   assert.ok(!portal.includes('RESOURCE_AUDIO_CAPTURE'));
   assert.ok(!portal.includes('addJavascriptInterface'));
   assert.ok(html.includes('data-tab="studio"')); assert.ok(!js.includes('openScene()'));
-  assert.ok(read('../app/android/AndroidManifest.xml').includes('android:versionCode="7"'));
+  assert.ok(read('../app/android/AndroidManifest.xml').includes('android:versionCode="8"'));
 });
 
 test('Code 39 optical decode preserves zeros and matches one catalog copy', async () => {
@@ -108,4 +108,47 @@ test('local evidence preserves copy identity, treats ISBN as clue and rejects du
   assert.ok(!adviser.evidence(null,'000037','全馆',books).includes('书名'));
   assert.throws(()=>adviser.validate({...d,books:[books[0],books[0]]}));
   assert.throws(()=>adviser.validate({...d,shelves:d.shelves.slice(1)}));
+});
+
+import planner from '../app/assets/www/placement.js';
+const asset=name=>JSON.parse(readFileSync(new URL('../app/assets/www/'+name+'.json',import.meta.url)));
+const layout=asset('shelves').shelves;
+test('Blender geometry agrees with navigation IDs and layer order; no photo or metadata',()=>{
+  const {parts,pillars}=asset('navigation');
+  assert.equal(pillars.length,4);
+  for(const [id,...numbers] of parts){
+    assert.ok(!id||layout.some(s=>s.id===id));
+    assert.ok(numbers.every(Number.isFinite));
+  }
+  for(const s of layout){
+    const boards=parts.filter(([id,l,,,,,h])=>id===s.id&&l>0&&h===22);
+    assert.equal(boards.length,s.levels);
+    boards.forEach((b,i)=>{
+      assert.equal(b[1],i+1);
+      assert.equal(b[2],Math.round(s.x*1000));
+      assert.equal(b[4],Math.round(s.z*1000));
+      if(i)assert.ok(b[3]<boards[i-1][3]);
+    });
+  }
+});
+const span={id:'A01',level:2,slot:'左',width:220,height:240,date:planner.day()};
+test('spaces exclude split, stale, pending and moved cabinet; manual closing overrides imported measurement',()=>{
+  const choices=(local,pack=null,rows=[])=>planner.options(layout,pack,local,200,239,rows);
+  assert.deepEqual(choices([span]),[span]);
+  for(const change of [{width:219},{height:239},{height:2300},{slot:'整'},{date:'2000-01-01'},{level:7},{width:880}]){
+    assert.deepEqual(choices([{...span,...change}]),[]);
+  }
+  const pack={shelves:[{...layout[0],spaces:[span]}]};
+  assert.equal(choices([],pack).length,1);
+  assert.deepEqual(choices([{...span,closed:true}],pack),[]);
+  assert.deepEqual(choices([span],null,[{status:'pending',location:'A01-L2'}]),[]);
+  pack.shelves[0].x+=1;assert.deepEqual(choices([],pack),[]);
+});
+test('AI selection must be one exact final marker tied to a candidate or a survey-only point',()=>{
+  const parse=t=>planner.parse(t,[span],layout);
+  assert.equal(parse('理由\n【建议:A01-L2左】'),span);
+  assert.ok(parse('【核查：B27-L5】').survey);
+  for(const t of ['【建议:A01-L2右】','【核查:B27-L6】','【核查:A41-L1】','【建议:A01-L2左】\n其他','【待核】\n【建议:A01-L2左】','A01-L2左']){
+    assert.equal(parse(t),null);
+  }
 });

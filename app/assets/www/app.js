@@ -76,16 +76,19 @@ plan.onclick=e=>{
 };
 let currentRecord=null;
 function resetRoute(){
+  window.captureStation=false;
+  $('stage9').textContent=$('proposed').hidden?'现场采集 · 第 1 步':'拟上架';$('home').classList.toggle('route9',!$('proposed').hidden);
   $('aiCard').hidden=true;
   window.placing=false;station=null;currentRecord=null;
   $('arNote').hidden=$('anchor').hidden=$('cancelStand').hidden=true;
   $('stand').hidden=!$('proposed').hidden;
-  $('step').textContent='要去哪个书柜？';
-  $('station').textContent='点地图上的书柜，或在下方选择柜号和层数';
+  $('step').textContent=$('proposed').hidden?'你要站在哪个书柜前面？':'要放在哪一层？';
+  $('station').textContent='先点图中的柜子或选择柜号，下一步标记站位，再拍单层或锚定四角。';
   document.querySelector('.destination').hidden=false;
   window.dispatchEvent(new Event('stationClear'));drawPlan();
 }
 function startRoute(record){
+  $('home').classList.add('route9');$('stage9').textContent='找书指引';
   currentRecord=record;window.placing=true;station=null;$('anchor').hidden=$('arNote').hidden=true;window.dispatchEvent(new Event('stationClear'));drawPlan();
   if(ready)$('reset').click();
   $('step').textContent='你站在哪里？';
@@ -101,6 +104,7 @@ function setStation(x,z){
   if(!clearPoint(x,z)){$('station').textContent='离柜体太近，请在过道中重新点选。';return;}
   station={x,z};window.placing=false;drawPlan();
   window.dispatchEvent(new CustomEvent('stationSet',{detail:station}));
+  if(window.captureStation){window.chooseCapture();return;}
   $('step').textContent='确认站位';
   $('station').textContent='橙点是你的位置。站在原地，找一个能看清编号的单柜。';
   $('arNote').hidden=$('anchor').hidden=false;$('hint').textContent='点另一处空地可以修正位置';

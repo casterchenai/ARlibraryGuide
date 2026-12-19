@@ -29,37 +29,62 @@ nav{padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-top:1px solid
 #studio #history:not(:empty){border-bottom:1px solid #dfe9df}
 #privacy{display:inline;width:auto;min-height:36px;color:#125949;background:none;padding:4px;text-decoration:underline}#memory{width:100%;border:1px solid #bfd3c8;border-radius:10px;font:inherit;padding:10px}#studio summary{padding:9px 0;color:#245248;font-weight:600}#studio details{border-top:1px solid #dde6df;padding:0}#deskTools [aria-pressed=true]{background:#17584b;color:white}#quick{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0 10px}#quick button{font-size:13px;width:auto;padding:7px;color:#205443;background:#f0f4ee}#proof{font:14px/1.6 system-ui;white-space:pre-wrap;overflow-wrap:anywhere;max-height:32vh;overflow:auto}#withData{display:flex;align-items:center;font-size:14px;gap:9px;padding:8px 0}#attach{width:22px;height:22px;flex-shrink:0}#studio #history:empty{display:none}#studio #send{margin:8px 0}#brainState{font-size:14px}#spaceBox summary,#sources summary{font-size:14px}#chatState:not(:empty){padding:10px;background:#faf4e5;border-radius:10px}
 nav button.on{background:#103e36!important;color:#fff!important}
+#finder{background:#14231e;border-radius:14px;overflow:hidden;position:relative;display:grid;place-items:center}
+#finder video,#trace{width:auto;max-width:100%;max-height:46vh;display:block;margin:auto;object-fit:contain}
+#trace{touch-action:none;cursor:crosshair}#aim{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff;font:52px/1 sans-serif;text-shadow:0 1px 6px black;pointer-events:none}
+#aim.fixed{color:#5fffc2}#progress9.good{color:#126445;background:#e3f5e9;padding:10px;border-radius:10px}
+#stage9{color:#86622a;font-size:13px;font-weight:bold;margin:0 0 6px}
+#prev9,#onlyText,#backPick{background:transparent;color:#31584f}#home.capturing #map9,#home.capturing>section:not(:first-child),#home.capturing #planToggle{display:none}
+#home:not(.route9) #levels,#home:not(.route9) #hint{display:none}
+#home:not(.route9) #measure[open] #measureLevels{display:flex;gap:4px}#measureLevels button{padding:5px}
+#map9 .destination select{width:100%;flex:1}#home:not(.route9) .destination{display:block}
+#studio #quick,#studio #permission,#studio #withData,#studio #sources,#studio #planInfo,#studio #brain,#studio #spaceBox,#studio #brainState{display:none}
+#studio #chatState{font-size:14px}#studio #permission,#studio #withData{display:none!important}
+#search .row button{font-size:14px}#search #lookup{margin:12px 0}#search .row{gap:7px}
+#notice9{font-size:13px}#thin9 summary{font-size:14px}#home #measureLevels .active{background:#17584b;color:white}
+[hidden]{display:none!important}#studio #deskTools details#brain[hidden]{display:none!important}
+#home.route9 #stage9{color:#196250}#finder video{touch-action:manipulation}#do9{width:100%}
+#search #findScan{max-width:none}#search .row button{padding:10px 4px;white-space:nowrap}
+#deskTools button[aria-pressed="true"],nav button.on{color:white!important;background:#125247!important}
+#deskTools button,nav button{transition:none!important}#home #pick{max-width:none;width:100%}
+#home.capturing .row:has(#step){margin:0}
+#home.capturing #station{margin-bottom:8px}
+#studio #login{background:#105549;color:white}
+#resumeOld{font-size:13px;color:#466456;background:transparent}
 </style><header><img src="logo.png" alt=""><div><b>道图书馆</b><span>广东省道教学院图书馆</span></div><button id="reload">同步架位</button></header>
 <div id="msg" role="status"></div><main>
-<div id="home"><section>
-<div class="row"><h2 id="step">要去哪个书柜？</h2><button id="planToggle">平面图</button></div>
-<p id="station">点地图上的书柜，或在下方选择柜号和层数</p>
-<canvas id="plan" width="900" height="840" style="width:100%;background:#f5efe0;border-radius:12px"></canvas>
+<div id="home"><section><p id="stage9">现场采集 · 第 1 步</p>
+<div class="row"><h2 id="step">你要站在哪个书柜前面？</h2><button id="planToggle">平面图</button></div>
+<p id="station">拍一层书，或给整柜标四个角，方便以后找书。先点图中的柜子，或在下方选柜号。</p>
+<div id="wizard" hidden>
+<div id="choices" hidden><button id="single" class="primary">单层书架拍摄</button><button id="four">锚定书柜四角</button></div>
+<div id="layerChoice" hidden><label for="captureLevel">从上往下数，选择要拍的层</label><select id="captureLevel"></select><button id="startSingle" class="primary">打开相机</button></div>
+<div id="finder" hidden><video id="cam9" autoplay muted playsinline></video><canvas id="trace" hidden></canvas><div id="aim">⊕</div></div>
+<p id="progress9" role="status"></p>
+<button id="do9" class="primary" hidden></button><button id="login9" hidden>登录管理账号</button>
+<div class="row"><button id="undo9" hidden>撤销上一点</button><button id="again9" hidden>重拍</button></div>
+<button id="ask9" hidden>把锚点画面带到问排架</button><button id="prev9">返回上一步</button>
+</div>
+<div id="map9"><canvas id="plan" width="900" height="840" style="width:100%;background:#f5efe0;border-radius:12px"></canvas>
 <div id="model" hidden><b id="mark">全馆</b><button id="reset">全景</button></div><p id="hint">点架放大 · 拖动旋转 · 双指缩放 · 蓝色为目标层 · 桌柱示意</p><div class="destination"><select id="pick" aria-label="目标柜号"></select><div id="levels"></div></div>
 <div id="aiCard" hidden><details><summary>查看 AI 依据</summary><p id="aiReason" style="white-space:pre-wrap"></p></details><button class="primary" id="goAI"></button><button id="backAI">返回讨论</button></div>
 <div class="row"><button id="cancelStand" hidden>重新选柜</button><button class="primary" id="stand">下一步 · 标记我的位置</button><button class="primary" id="anchor" hidden>启动 AR 指引</button></div>
-<div id="arNote" hidden><p>增强现实由 Google Play AR 服务提供。开启后，Google 会处理相机、位置及传感器等数据。<button id="privacy">Google 隐私政策</button></p><button id="staticMode">不用 ARCore，改用定点指引</button></div><div id="proposed" hidden><p id="proposedTitle"></p><button class="primary" id="confirmGoal">已核对整套连续空间 · 指引至所选层</button><button id="cancelGoal">取消拟上架</button></div>
+<div id="arNote" hidden><p>增强现实由 Google Play AR 服务提供。开启后，Google 会处理相机、位置及传感器等数据。<button id="privacy">Google 隐私政策</button></p><button id="staticMode">不用 ARCore，改用定点指引</button></div><div id="proposed" hidden><p id="proposedTitle"></p><button class="primary" id="confirmGoal">已核对整套连续空间 · 指引至所选层</button><button id="cancelGoal">取消拟上架</button></div></div>
 </section>
-<section><h2 id="place"></h2><div class="row"><button id="addHere">补录单册</button><button id="snapHere">补录层照</button></div>
+<section><h2 id="place" hidden></h2><div class="row" hidden><button id="addHere">补录单册</button><button id="snapHere">补录层照</button></div>
 <details id="measure"><summary id="measureLabel">登记连续空位</summary>
-<p>仅本机，当天有效。放书后请停用或复测，不会修改正式台账。</p>
+<div id="measureLevels"></div><p>仅本机，当天有效。放书后请停用或复测，不会修改正式台账。</p>
 <select id="bay" aria-label="面对书柜的分格"></select>
 <div class="row"><input id="spanW" type="number" placeholder="连续净宽 mm"><input id="spanH" type="number" placeholder="净高 mm"></div>
 <p id="measureInfo" role="status"></p><div class="row"><button id="saveSpan">保存实测</button><button id="closeSpan">停用此格</button></div></details>
-<details><summary>管理采集 · 当前所选柜层</summary><div class="row"><button id="whole">整柜 / 四角标定</button><button id="layer">本层上传</button></div>
+<details hidden><summary>管理采集 · 当前所选柜层</summary><div class="row"><button id="whole">整柜 / 四角标定</button><button id="layer">本层上传</button></div>
 <button id="photoSync">同步照片状态</button><p id="uploadBaseState">需登录管理账号</p></details></section><section><p id="network">正在读取架位…</p><div id="shelfBooks"></div></section></div>
 <div id="studio" hidden><section>
-<div class="row"><h2>排架助手</h2><button id="newChat">新对话</button></div>
-<div id="history"></div><button id="resultMap" hidden></button>
+<div class="row"><h2>现状梳理及建议</h2><button id="newChat">新对话</button></div>
+<p>已接入馆藏书目、书柜布局和核验架位。说说现场情况，或拍一段视频。</p><div id="history"></div><button id="resultMap" hidden></button>
 <div id="deskTools">
 <div class="row"><button id="talk" aria-pressed="true">问排架</button><button id="filmMode" aria-pressed="false">拍视频</button></div>
-<details id="brain"><summary id="brainState">本机资料与整理规则</summary>
-<p id="packInfo">内置书目 · 可导入馆内资料包</p><input type="file" accept="application/json" id="packFile" hidden>
-<div class="row"><button id="packImport">导入资料包</button><button id="packRemove">移除资料包</button></div>
-<label for="memory">我确认的规则和上次进度（仅本机，最多 500 字）</label>
-<textarea id="memory" rows="4" maxlength="500" placeholder="例如：A27 留作周转。T01 已查到第 2 排。"></textarea>
-<button id="saveMemory">保存到本机</button><p id="memoryStatus"></p>
-<p>共享设备上的其他使用者可以查看本机资料。只记整理信息，不记姓名或账号。换设备前手动移除资料并清空规则。</p>
+<details><summary>历史对话</summary>
 <label for="past">继续本机历史对话（需原账号）</label><select id="past"></select>
 </details></div>
 <div id="cameraTools">
@@ -74,22 +99,24 @@ nav button.on{background:#103e36!important;color:#fff!important}
 </div><div id="film"></div>
 <div id="compose" hidden>
 <div id="quick"><button id="today">先整理哪桌？</button><button id="setBook">怎么放整套？</button><button id="checkShelf">核对当前柜</button></div>
-<label for="question">你想怎么整理？</label>
-<textarea id="question" rows="3" maxlength="3000" placeholder="例如：《书名》、条码：0000037 或柜号"></textarea>
-<label style="display:flex;align-items:center;gap:10px;padding:10px 0"><input type="checkbox" id="recommend" style="width:22px;height:22px">AI 推荐柜层 · 附上匹配资料并在图上查看</label>
+<label for="question">我想怎么整理</label>
+<textarea id="question" rows="3" maxlength="900" placeholder="例如：这桌书先整理哪一套？请结合现有架位给我建议。"></textarea>
+<label hidden><input type="checkbox" checked id="recommend" style="width:22px;height:22px">AI 推荐柜层 · 附上匹配资料并在图上查看</label>
 <p id="planInfo" hidden></p>
 <details id="spaceBox"><summary>整套尺寸与单格试算</summary>
 <div class="row"><input id="bookWidth" type="number" placeholder="整套厚 mm"><input id="bookTall" type="number" placeholder="最高书 mm"></div>
 <p>以下两项仅供手动试算。要登记候选空位，请到「找架」选柜层 → 登记连续空位。</p><div class="row"><input id="gapWidth" type="number" placeholder="连续空宽 mm"><input id="gapHeight" type="number" placeholder="格净高 mm"></div><p id="fitResult">仅输入同一格的连续净空，不相加零散余量。</p></details>
-<label id="withData"><input id="attach" type="checkbox">附上本机匹配资料、规则和试算结果</label>
+<label id="withData"><input id="attach" type="checkbox" checked>附上本机匹配资料、规则和试算结果</label>
 <details id="sources"><summary>本机查到的依据 · 发送前可核对</summary><pre id="proof"></pre></details>
 <label id="permission"><input id="consent" type="checkbox">同意将所选画面、问题、勾选的依据、相关馆藏与本轮所需历史对话交给配置的模型。本轮计费一次。</label>
-<button id="send" class="primary" disabled>发送给 AI</button></div>
+<details id="thin9"><summary>补充整套尺寸（可选）</summary><div id="sizes9"></div></details>
+<p id="notice9">点发送即同意将问题、所选画面、匹配的馆藏与现场资料及相关对话交给配置的 AI，按次计费。请避开个人信息。</p>
+<button id="send" class="primary" disabled>发送问题</button></div>
 <p id="chatState" role="status"></p>
-<div class="row"><button id="login">登录管理账号</button><button id="refreshChat">刷新对话</button></div>
-<p>仅超级管理员可发送。只上传选中画面，不传原视频或声音。对话保存在本人账号下。</p>
+<div class="row"><button id="login">登录管理员</button><button id="refreshChat">刷新对话</button></div>
+<p>只发送选中画面，不传原视频或声音。</p>
 </section></div>
-<div id="search" hidden><section><h2>馆藏检索</h2><div class="row"><input id="lookup" type="search" placeholder="书名、作者、馆藏码、ISBN、架号"><button class="primary" id="findScan">扫条码</button></div><button id="isbnScan">扫 ISBN · 仅查版本，不定位单册</button><p id="total"></p><div id="results"></div></section></div>
+<div id="search" hidden><section><h2>找一本书</h2><p>馆藏条码找单册，ISBN 查版本，封面交给 AI 辨认。</p><div><input id="lookup" type="search" placeholder="书名、作者、馆藏码、ISBN、架号"></div><div class="row"><button class="primary" id="findScan">扫馆藏条码</button><button id="isbnScan">扫 ISBN</button><button id="cover9">拍封面</button></div><p id="total"></p><button id="resumeOld" hidden>旧记录 · 备份与回执</button><div id="results"></div></section></div>
 <div id="guide" hidden><section><h2 id="guideTitle"></h2><div id="lens"><video id="live" autoplay playsinline muted></video><span id="cross" hidden style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:white;text-shadow:0 0 5px black;font-size:36px">⊕</span><strong id="target"></strong></div><div id="cal" hidden><input id="ref" maxlength="3" placeholder="准星处柜号，如 B07（共用标牌须区分单柜）"><button id="fix" class="primary">准星已对准该柜中心 · 锚定</button></div><p id="direction"></p><div class="row"><button id="backMap">返回书架</button><button id="arrive" class="primary">到架登记</button></div></section></div>
 <div id="collect" hidden>
 <section><b>01　确定位置</b><input id="team" maxlength="24" placeholder="小组编号（选填，不填姓名）">
@@ -101,5 +128,5 @@ nav button.on{background:#103e36!important;color:#fff!important}
 <div id="book"><input id="barcode" maxlength="40" placeholder="馆藏条码（不是 ISBN），可手填"><input id="title" maxlength="100" placeholder="书名 / 系列（未加工书必填）"><div class="row"><input id="volume" maxlength="30" placeholder="卷 / 册号"><input id="pages" type="number" min="1" max="99999" placeholder="页数"></div></div>
 <input id="note" maxlength="160" placeholder="位置、版本、异常等备注"><p>只拍书脊、书架或版权页，避开人脸与借阅信息。核对后逐条保存。</p><button class="primary" id="save" disabled>保存到本机</button></section>
 <section><b id="count">03　本机记录</b><p>点记录看详情。提交后，书名、条码、卷册、页数及位置将公开显示，标注「未核验」。照片、小组和备注仅供后台审核。每批最多 10 MB，退回后可重新登记。请勿拍人脸或个人信息。</p>
-<div class="row"><button class="primary" id="submit" disabled>提交补录</button><button id="refresh" disabled>刷新审核状态</button></div><div id="list"></div><button id="undo" disabled>删除最后一条草稿</button><button id="export" disabled>导出本批备份</button><button id="clear" disabled>已备份，清空本机记录</button></section></div></main><nav><button data-tab="home" class="on"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M3 4l6-2 6 2 6-2v18l-6 2-6-2-6 2zM9 2v18M15 4v18"/></svg>找架</button><button data-tab="search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0"/></svg>查书</button><button data-tab="studio"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M2 5h14v14H2zM16 10l6-4v12l-6-4z"/></svg>问排架</button><button data-tab="collect"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M4 4h9M4 4v17h16v-9M9 15l1-4 9-9 3 3-9 9z"/></svg>补录</button><button data-tab="records"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h16"/></svg>记录</button></nav>
-<script src="zxing.min.js"></script><script src="student.js"></script><script src="library.js"></script><script src="app.js"></script><script src="sample.js"></script><script src="adviser.js"></script><script src="placement.js"></script><script src="studio.js"></script><script type="module" src="map.js"></script></html>
+<div class="row"><button class="primary" id="submit" disabled>提交补录</button><button id="refresh" disabled>刷新审核状态</button></div><div id="list"></div><button id="undo" disabled>删除最后一条草稿</button><button id="export" disabled>导出本批备份</button><button id="clear" disabled>已备份，清空本机记录</button></section></div></main><nav><button data-tab="home" class="on"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M3 4l6-2 6 2 6-2v18l-6 2-6-2-6 2zM9 2v18M15 4v18"/></svg>找架</button><button data-tab="search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0"/></svg>查书</button><button data-tab="studio"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M2 5h14v14H2zM16 10l6-4v12l-6-4z"/></svg>问排架</button><button data-tab="records" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h16"/></svg>记录</button></nav>
+<script src="zxing.min.js"></script><script src="student.js"></script><script src="library.js"></script><script src="app.js"></script><script src="sample.js"></script><script src="adviser.js"></script><script src="placement.js"></script><script src="studio.js"></script><script src="wizard.js"></script><script type="module" src="map.js"></script></html>

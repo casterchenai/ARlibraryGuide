@@ -40,21 +40,28 @@ test('native bridge has fixed read destination, never returns session cookies to
   assert.ok(portal.includes('setAcceptThirdPartyCookies(web, false)'));
 });
 
-test('video discussion opens only fixed official activity and accepts content video URIs', () => {
+test('APP owns camera, review, chat and content picker; portal only handles sign-in and survey', () => {
   const read = file => readFileSync(new URL(file, import.meta.url), 'utf8');
   const main = read('../app/android/java/com/gddaojiao/shelfguide/MainActivity.java');
   const portal = read('../app/android/java/com/gddaojiao/shelfguide/PortalActivity.java');
   const html = read('../app/assets/www/index.html'), js = read('../app/assets/www/app.js');
-  assert.ok(main.includes('@JavascriptInterface public void openScene()'));
+  const studio=read('../app/assets/www/studio.js');
+  const client=read('../app/android/java/com/gddaojiao/shelfguide/SceneClient.java');
+  assert.ok(main.includes('@JavascriptInterface public void scene('));
+  assert.ok(studio.includes('new MediaRecorder(')&&studio.includes('sampleSceneFile('));
+  assert.ok(studio.includes('audio:false')&&studio.includes("!$('consent').checked"));
+  assert.ok(client.includes('setInstanceFollowRedirects(false)')&&client.includes('x-policy-csrf'));
+  assert.ok(client.includes('https://gddaoist.org.cn/api/library/shelf-planning'));
+  assert.ok(main.includes('Intent.ACTION_OPEN_DOCUMENT')&&main.includes('"content".equals(uri.getScheme())'));
   assert.ok(main.includes('!localPage(webView.getUrl())'));
-  assert.ok(portal.includes('https://gddaoist.org.cn/library/scene?app=android'));
+  assert.ok(!portal.includes('/library/scene')&&!studio.includes('location.href'));
   assert.ok(portal.includes('MediaStore.ACTION_VIDEO_CAPTURE'));
   assert.ok(portal.includes('MediaStore.EXTRA_DURATION_LIMIT, 20'));
   assert.ok(portal.includes('!"content".equals(uri.getScheme())'));
   assert.ok(!portal.includes('RESOURCE_AUDIO_CAPTURE'));
   assert.ok(!portal.includes('addJavascriptInterface'));
-  assert.ok(html.includes('id="btnSceneTop"')); assert.ok(js.includes('window.LibraryPortal.openScene()'));
-  assert.ok(read('../app/android/AndroidManifest.xml').includes('android:versionCode="5"'));
+  assert.ok(html.includes('data-tab="studio"')); assert.ok(!js.includes('openScene()'));
+  assert.ok(read('../app/android/AndroidManifest.xml').includes('android:versionCode="7"'));
 });
 
 test('Code 39 optical decode preserves zeros and matches one catalog copy', async () => {
@@ -75,4 +82,30 @@ test('Code 39 optical decode preserves zeros and matches one catalog copy', asyn
   const shelves=data('shelves').shelves;
   assert.equal(new Set(shelves.map(s=>s.id)).size,67);
   assert.equal(shelves.reduce((n,s)=>n+s.levels,0),375);
+});
+
+test('optional ARCore requires tracking and falls back without a fabricated location',()=>{
+  const read=file=>readFileSync(new URL('../app/android/'+file,import.meta.url),'utf8');
+  const walk=read('java/com/gddaojiao/shelfguide/WalkActivity.java');
+  assert.match(read('AndroidManifest.xml'),/com.google.ar.core" android:value="optional"/);
+  for(const step of ['checkAvailability','requestInstall','new Session','createAnchor','TrackingState.TRACKING','origin.getPose().inverse().compose','setResult(2)','session.close()'])assert.ok(walk.includes(step));
+});
+
+import adviser from '../app/assets/www/adviser.js';
+test('single span and height required with 10% reserve',()=>{
+  assert.match(adviser.fit(110,201,100,200),/通过/);
+  assert.match(adviser.fit(109,201,100,200),/不拆套/);
+  assert.match(adviser.fit(110,200,100,200),/不足/);
+  assert.equal(adviser.fit(-1,201,100,200),'');
+});
+test('local evidence preserves copy identity, treats ISBN as clue and rejects duplicate barcodes',()=>{
+  const books=['0000037','0000038'].map(i=>({i,t:'书名',c:'',n:'123'}));
+  const d={schema:'library.field.v1',date:'2026-12-19',books,observations:[],
+    desks:['T01','T02'].map(id=>({id,x:1,z:1})),shelves:Array.from({length:67},(_,i)=>({
+      id:(i<40?'A':'B')+String(i<40?i+1:i-39).padStart(2,'0'),x:i,z:0,rot:0,levels:i<40?6:5,content:'',freeM:1,spaces:[]}))};
+  const out=adviser.evidence(adviser.validate(d),'条码：0000037 B03','全馆',[]);
+  for(const value of ['0000037','0000038','线索','非连续空位','暂无分格测量'])assert.ok(out.includes(value));
+  assert.ok(!adviser.evidence(null,'000037','全馆',books).includes('书名'));
+  assert.throws(()=>adviser.validate({...d,books:[books[0],books[0]]}));
+  assert.throws(()=>adviser.validate({...d,shelves:d.shelves.slice(1)}));
 });

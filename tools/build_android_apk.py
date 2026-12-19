@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Build the ARlibraryGuide Android APK (manual aapt2/javac/d8/apksigner pipeline)."""
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -9,9 +10,9 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANDROID = os.path.join(ROOT, "app", "android")
 ASSETS = os.path.join(ROOT, "app", "assets")
-BUILD = os.path.join(ROOT, "build")
-OUT = os.path.join(ROOT, "dist", "道图找架-v0.2.apk")
-KEYSTORE = os.path.join(BUILD, "debug.keystore")
+BUILD = os.path.abspath(os.environ.get("LIBRARY_ANDROID_BUILD_DIR") or os.path.join(ROOT, "build"))
+OUT = os.path.abspath(os.environ.get("LIBRARY_ANDROID_APK_OUT") or os.path.join(ROOT, "dist", "道图书馆-v0.5.apk"))
+KEYSTORE = os.environ.get("LIBRARY_ANDROID_KEYSTORE") or os.path.join(ROOT, ".signing", "debug.keystore")
 
 # Priority: env ANDROID_SDK_ROOT / JAVA_HOME, then local android-build (handover workspace).
 SDK = os.environ.get("ANDROID_SDK_ROOT") or os.environ.get("ANDROID_HOME") or os.path.join(ROOT, "android-build")
@@ -33,7 +34,7 @@ ENV["PATH"] = os.path.join(JDK, "bin") + os.pathsep + ENV.get("PATH", "")
 
 
 def run(args, cwd=None):
-    print("+", " ".join(args), flush=True)
+    print("+", args[0], flush=True)
     p = subprocess.run(args, cwd=cwd, env=ENV, capture_output=True, text=True,
                        encoding="utf-8", errors="replace")
     if p.stdout.strip():
@@ -48,7 +49,18 @@ def main():
     for path in (ANDROID_JAR, JAVAC, AAPT2, D8, ZIPALIGN, APKSIGNER):
         if not os.path.isfile(path):
             raise SystemExit("缺少构建工具：" + path + "\n请设置 ANDROID_SDK_ROOT/JAVA_HOME，或参考 docs/交接文档.md 安装 JDK 17 + SDK 34。")
+    # Preserve legacy debug signing material BEFORE cleaning build output.
+    legacy_key = os.path.join(BUILD, "debug.keystore")
+    if not os.path.exists(KEYSTORE) and os.path.isfile(legacy_key):
+        os.makedirs(os.path.dirname(KEYSTORE), exist_ok=True)
+        shutil.copy2(legacy_key, KEYSTORE)
     if os.path.exists(BUILD):
+        if os.environ.get("LIBRARY_ANDROID_BUILD_DIR"):
+            raise SystemExit("指定的独立构建目录已存在；请使用新目录，不自动清理外部目录")
+        if os.path.realpath(BUILD) != os.path.join(os.path.realpath(ROOT), "build"):
+            raise SystemExit("拒绝清理工作区外路径")
+        if os.path.commonpath([os.path.realpath(KEYSTORE), os.path.realpath(BUILD)]) == os.path.realpath(BUILD):
+            raise SystemExit("签名密钥不能放在将被清理的build目录")
         shutil.rmtree(BUILD)
     os.makedirs(BUILD)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
@@ -57,6 +69,8 @@ def main():
     os.makedirs(classes)
     os.makedirs(dex)
 
+    resources = os.path.join(BUILD, "res.zip")
+    run([AAPT2, "compile", "--dir", os.path.join(ANDROID, "res"), "-o", resources])
     unsigned = os.path.join(BUILD, "unsigned.apk")
     run([
         AAPT2, "link", "-o", unsigned,
@@ -65,8 +79,7 @@ def main():
         "-A", ASSETS,
         "--min-sdk-version", "24",
         "--target-sdk-version", "34",
-        "--version-code", "2",
-        "--version-name", "0.2",
+        resources,
     ])
 
     java_files = []
@@ -77,6 +90,7 @@ def main():
     run([
         JAVAC, "-encoding", "UTF-8", "-source", "8", "-target", "8",
         "-bootclasspath", ANDROID_JAR,
+        "-classpath", os.path.join(BUILD_TOOLS, "core-lambda-stubs.jar"),
         "-d", classes,
     ] + java_files)
 
@@ -93,17 +107,7 @@ def main():
     aligned = os.path.join(BUILD, "aligned.apk")
     run([ZIPALIGN, "-f", "4", unsigned, aligned])
 
-    if not os.path.exists(KEYSTORE):
-        os.makedirs(os.path.dirname(KEYSTORE), exist_ok=True)
-        run([
-            KEYTOOL, "-genkeypair", "-v",
-            "-keystore", KEYSTORE,
-            "-alias", "androiddebugkey",
-            "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000",
-            "-storepass", "android", "-keypass", "android",
-            "-dname", "CN=Android Debug,O=Android,C=US",
-        ])
-
+    if not os.path.isfile(KEYSTORE): raise SystemExit("请指定原签名文件")
     if os.path.exists(OUT):
         os.remove(OUT)
     run([
@@ -115,7 +119,15 @@ def main():
         "--out", OUT,
         aligned,
     ])
-    run([APKSIGNER, "verify", "--print-certs", OUT])
+    verified = run([APKSIGNER, "verify", "--print-certs", OUT])
+    if "cfbf62ab57ac6b65758f7c982643e17682944ce9734df188a2907b943d9744a7" not in verified.stdout: raise SystemExit("非找架升级签名")
+    baseline = os.path.join(ROOT, "dist", "道图找架-v0.2.apk")
+    if os.path.isfile(baseline):
+        prior = run([APKSIGNER, "verify", "--print-certs", baseline])
+        pattern = r"Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})"
+        old_cert, new_cert = re.search(pattern, prior.stdout), re.search(pattern, verified.stdout)
+        if not old_cert or not new_cert or old_cert.group(1) != new_cert.group(1):
+            raise SystemExit("签名与已发布v0.2不一致，拒绝作为升级包交付；请指定正确的LIBRARY_ANDROID_KEYSTORE")
     run([AAPT2, "dump", "badging", OUT])
     print("APK:", OUT, os.path.getsize(OUT), "bytes", flush=True)
 

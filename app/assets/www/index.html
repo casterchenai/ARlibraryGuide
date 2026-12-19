@@ -1,188 +1,30 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#17352b">
-<title>道图找架 · 广东道教学院图书馆</title>
-<link rel="stylesheet" href="app.css">
-<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
-</head>
-<body>
-<div id="app">
-  <header>
-    <div class="logo">架</div>
-    <div class="brand"><b>道图找架</b><span>广东道教学院图书馆</span></div>
-    <div class="header-spacer"></div>
-    <span class="ver">MVP · 离线</span>
-  </header>
-
-  <main>
-    <!-- 扫码 -->
-    <section id="scanView" class="view">
-      <div class="view-head">
-        <div><h1>扫 ISBN 找架</h1><p>把条码放进框内，自动识别</p></div>
-        <span class="pill"><i></i>馆藏 20,770 册</span>
-      </div>
-      <div class="scan-stage">
-        <video id="scanVideo" playsinline muted autoplay></video>
-        <div id="scanPlaceholder" class="scan-placeholder">
-          <div><div class="cam">▣</div><b>相机未启动</b><p>点下面「开始扫码」<br>条码贴在书封底或最后一页</p></div>
-        </div>
-        <div class="scan-frame"></div>
-        <div class="scan-top"><span>ISBN / EAN-13</span><span id="scanStatus">待扫描</span></div>
-        <div class="scan-hint">保持稳定，距离约 15–25 cm</div>
-      </div>
-      <div class="scan-controls">
-        <button id="btnStartScan" class="btn primary block">开始扫码</button>
-        <button id="btnManual" class="btn ghost">手动输入</button>
-      </div>
-      <div id="manualBox" class="manual card">
-        <label class="micro">输入 10 位或 13 位 ISBN</label>
-        <div class="row" style="margin-top:7px">
-          <input id="manualInput" class="input" inputmode="numeric" placeholder="例如 9787561414569">
-          <button id="btnManualGo" class="btn gold small">查询</button>
-        </div>
-      </div>
-      <div id="scanError" class="status-line"><i></i><span>相机权限被拒绝时，可用手动输入。</span></div>
-      <div class="card" style="margin-top:12px">
-        <div class="micro" style="margin-bottom:7px"><b style="color:var(--ink)">怎么用</b></div>
-        <ol class="steps">
-          <li>扫书底 ISBN 条码</li>
-          <li>看推荐架区和优先架</li>
-          <li>点「AR 找架」按相机叠加指引走</li>
-          <li>放好后回扫下一本</li>
-        </ol>
-      </div>
-    </section>
-
-    <!-- 结果 -->
-    <section id="resultView" class="view" hidden>
-      <div class="view-head">
-        <div><h1>找架结果</h1><p>按分类和当前空位推荐</p></div>
-        <button id="btnResultBack" class="btn ghost small">重扫</button>
-      </div>
-      <div id="resultBody"></div>
-    </section>
-
-    <!-- AR -->
-    <section id="arView" class="view" hidden>
-      <div class="ar-stage">
-        <video id="arVideo" playsinline muted autoplay></video>
-        <div class="ar-shade"></div>
-        <div class="ar-top">
-          <div class="ar-target" id="arTarget"></div>
-          <button id="btnArClose" class="ar-close">×</button>
-        </div>
-        <div class="ar-arrow"><div class="ring"></div><div class="tri"></div><div class="dot"></div></div>
-        <div class="ar-bottom">
-          <div class="ar-card">
-            <h3 id="arTitle">前往推荐架区</h3>
-            <ol class="steps" id="arSteps"></ol>
-            <div class="ar-note">相机叠加指引：当前版本显示目标架区、优先架和行走步骤；真正的空间锚定导航需后续 ARCore 版本。</div>
-            <div class="ar-actions">
-              <button id="btnArMap" class="btn ghost small">看分区图</button>
-              <button id="btnArDone" class="btn gold small">已到架位</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3D 书架补拍 -->
-    <section id="shelfView" class="view" hidden>
-      <div class="shelf3d-wrap">
-        <div id="shelf3dCanvas" class="shelf3d-canvas"></div>
-        <div class="shelf3d-top">
-          <div class="shelf3d-title">
-            <b id="shelf3dTitle">3D 书架补拍</b>
-            <span id="shelf3dProgress">正在载入书架…</span>
-          </div>
-          <button id="btnShelf3dReset" class="btn ghost small">全景</button>
-        </div>
-        <div class="shelf3d-legend"><i class="dot missing"></i>缺照片 <i class="dot done"></i>已补</div>
-        <div id="shelf3dBanner" class="shelf3d-banner">金色发光的书架还需要补层照片，点击书架进入正面</div>
-        <div class="shelf3d-bottom">
-          <div id="shelf3dHint" class="shelf3d-hint">点击书架 → 正面镜头 → 点击闪烁的层</div>
-          <div class="row" style="margin-top:7px">
-            <button id="btnShelf3dBatch" class="btn gold small" style="flex:1">只看缺照片的书架</button>
-            <button id="btnShelf3dReset2" class="btn ghost small" style="flex:1">回到全景</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 地图 -->
-    <section id="mapView" class="view" hidden>
-      <div class="view-head">
-        <div><h1>分区地图</h1><p>A/B 区大区定位，不是精确到层</p></div>
-        <span class="pill"><i></i>缓冲优先</span>
-      </div>
-      <div id="mapBody"></div>
-      <div class="card" style="margin-top:12px">
-        <div class="micro"><b style="color:var(--ink)">说明</b>：A 区以道教、佛教、文史为主；B 区为经书室/后库。A27–A28 为周转缓冲，非必要不占满。</div>
-      </div>
-    </section>
-
-    <!-- 说明 -->
-    <section id="aboutView" class="view" hidden>
-      <div class="view-head"><div><h1>使用说明</h1><p>离线版 · 先找区，再找架</p></div></div>
-      <div class="card">
-        <div class="micro" style="line-height:1.9">
-          <b style="color:var(--ink)">这个版本做什么</b><br>
-          扫 ISBN → 查馆藏分类 → 推荐架区、优先架和缓冲架 → 相机叠加指引到架区。<br><br>
-          <b style="color:var(--ink)">为什么先到区，不到层</b><br>
-          书库现在还有未录入的《中华道藏》《中华续道藏》和桌面待上架书，逐册的架/层要等补录和逐层清点完成；当前先保证“类放对、系列不拆”。<br><br>
-          <b style="color:var(--ink)">数据来自</b><br>
-          2026 年 12 月馆藏数据（20,770 册）+ 67 架现场照片估算。<br><br>
-          <b style="color:var(--ink)">更新数据</b><br>
-          在电脑端重新生成 catalog.json / zones.json 后，重新打包 APK。
-        </div>
-      </div>
-      <div class="card">
-        <div class="micro" style="line-height:1.9">
-          <b style="color:var(--ink)">补拍上传服务器</b><br>
-          手机与电脑需在同一 Wi-Fi；电脑端运行书架规划器（默认 8788 端口），填电脑局域网 IP。
-        </div>
-        <div class="row" style="margin-top:8px">
-          <input id="uploadBase" class="input" placeholder="http://192.168.110.x:8788">
-          <button id="btnSaveUploadBase" class="btn gold small">保存</button>
-        </div>
-        <div id="uploadBaseState" class="micro" style="margin-top:6px"></div>
-      </div>
-      <div class="card">
-        <div class="micro">版本：MVP 0.2 · 离线数据 + 3D 补拍 · 仅内部使用</div>
-      </div>
-    </section>
-  </main>
-
-  <div id="captureSheet" class="capture-sheet hidden">
-    <div class="capture-stage">
-      <video id="captureVideo" playsinline muted autoplay></video>
-      <div class="capture-top">
-        <div>
-          <b id="captureTarget">A01 · 第 1 层</b>
-          <span id="captureSub">正对该层，让整层书脊占满画面</span>
-        </div>
-        <button id="btnCaptureClose" class="ar-close">×</button>
-      </div>
-    </div>
-    <div class="capture-bottom">
-      <div id="captureError" class="micro">照片会先上传到书架规划服务器，再由电脑端汇总提交。</div>
-      <button id="btnCaptureShoot" class="btn gold block">拍照并上传</button>
-    </div>
-  </div>
-
-  <nav class="bottom-nav">
-    <button data-view="scan" class="active"><i>⌕</i>扫码</button>
-    <button data-view="shelf"><i>▣</i>书架</button>
-    <button data-view="map"><i>▦</i>地图</button>
-    <button data-view="about"><i>?</i>说明</button>
-  </nav>
-  <div id="toast" class="toast"></div>
-</div>
-<script src="zxing.min.js"></script>
-<script src="app.js"></script>
-<script type="module" src="shelf3d.js"></script>
-</body>
-</html>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://gddaoist.org.cn/api/student-intake https://gddaoist.org.cn/api/library-board; img-src 'self' data:; style-src 'unsafe-inline'; media-src 'self' blob:; frame-src 'none'"><title>道图书馆</title>
+<style>
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:#f4f2ea;color:#17352b;font:15px/1.6 sans-serif}header{background:#17352b;color:#fff;padding:17px}header b{font-size:21px}small{float:right;color:#edd7a0}main{max-width:620px;margin:auto;padding:12px}section{background:white;border-radius:16px;margin-bottom:12px;padding:15px}input,select,button{font:inherit;border-radius:9px;padding:10px;margin:5px 0;width:100%;border:1px solid #dedbd1;background:white;color:inherit}button{background:#e8efe9;border:none;font-weight:bold}button.primary{background:#175342;color:white}button:disabled{opacity:.5}.row{display:flex;gap:9px;align-items:center}.row>*{min-width:0;flex:1}video,img{width:100%;max-height:42vh;object-fit:contain}#msg{position:sticky;top:0;z-index:1;background:#ffedbd;padding:9px 14px;color:#674819}#list{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}p{margin:6px 0;font-size:13px;color:#605b50}#clear{color:#a03424;background:#f8efec}
+details{border-top:1px solid #dedbd1;padding:11px 0}summary{cursor:pointer;font-size:15px}summary b{border-radius:6px;padding:3px 6px;margin-right:6px;background:#eee;color:#494949}.pending{background:#fff0cd;color:#914300}.approved{background:#d7f5de;color:#135c33}.returned{background:#ffe5dd;color:#9e2918}
+header{display:flex;align-items:center;gap:10px;padding:13px 16px;background:#103e36}header img{width:49px}header span{display:block;color:#f1d699;font-size:12px;letter-spacing:1px}header button{margin-left:auto;width:auto;background:#ffffff16;color:white;font-size:13px}main{padding-bottom:90px}nav{position:fixed;bottom:0;left:0;right:0;display:flex;z-index:4;background:white;box-shadow:0 -4px 24px #12261910;padding:5px 8px}nav button{margin:0;background:none;padding:12px 3px;font-size:14px;color:#62716a}nav .on{background:#103e36;color:#ffe2a4}#model{height:38vh;min-height:235px;position:relative;background:#ece6d8;border-radius:12px;overflow:hidden}#model canvas{display:block;touch-action:none}#model b{position:absolute;top:12px;left:12px;background:#103e36;color:white;border-radius:6px;padding:4px 10px;pointer-events:none}#model button{position:absolute;right:8px;top:6px;width:auto;background:#fff;font-size:13px}#levels{display:flex;gap:4px}#levels button{padding:8px 0;font-size:14px}#levels .on{box-shadow:inset 0 0 0 2px #103e36}#levels i{display:block;font-size:11px;font-style:normal}.entry{padding:13px 0;border-top:1px solid #e7e5da;overflow-wrap:anywhere}.entry span{font-size:12px;border-radius:5px;padding:3px 6px;display:inline-block;margin-right:6px}.entry button{font-size:13px;padding:7px}#lens{position:relative}#lens video{width:100%;max-height:60vh;border-radius:14px;background:#163a31;min-height:235px}#lens strong{position:absolute;bottom:18px;left:12px;right:12px;background:#103e36df;color:white;padding:12px;border-radius:8px;text-align:center}#msg:empty{display:none}#msg{font-size:13px}h2{font-size:18px;margin:0}#pick{max-width:102px}#lookup{min-width:0}#findScan{max-width:82px}.row .short{flex:0 0 88px}#shelfBooks:empty:after{content:'本层暂未登记，不代表空架。';color:#6a6b63;font-size:13px}#home section{padding:12px}#home .row{margin-bottom:4px}#home p{line-height:1.45}#guideTitle{margin-bottom:10px}
+</style><header><img src="logo.png" alt=""><div><b>道图书馆</b><span>广东省道教学院图书馆</span></div><button id="reload">同步架位</button></header>
+<div id="msg" role="status"></div><main>
+<div id="home"><section><div class="row"><h2>3D 书架</h2><select id="pick" aria-label="选择书架"></select><button id="ar" class="primary short">AR 找架</button></div>
+<div class="row"><button id="stand">选拍摄点</button><button id="anchor">对准锚柜</button><button id="planToggle">平面图</button></div>
+<p id="station">先选站位，再对准一个已知书柜。移动后重新定位。</p>
+<canvas id="plan" width="900" height="840" style="width:100%;background:#f5efe0;border-radius:12px"></canvas>
+<div id="model" hidden><b id="mark">全馆</b><button id="reset">全景</button></div><p id="hint">点架放大 · 拖动旋转 · 双指缩放 · 书脊为示意</p><div id="levels"></div><div id="proposed" hidden><p id="proposedTitle"></p><button class="primary" id="confirmGoal">已核对整套连续空间 · 指引至所选层</button><button id="cancelGoal">取消拟上架</button></div>
+<div class="row"><button id="addHere" class="primary">登记本层图书</button><button id="snapHere">拍摄整层</button></div></section>
+<section><button class="primary" id="btnSceneTop">拍桌面视频 · 和 AI 商量排架</button>
+<details><summary>管理采集 · 当前所选柜层</summary><div class="row"><button id="whole">整柜 / 四角标定</button><button id="layer">本层上传</button></div>
+<button id="photoSync">同步照片状态</button><p id="uploadBaseState">需登录管理账号</p></details></section><section><h2 id="place"></h2><p id="network">正在读取架位…</p><div id="shelfBooks"></div></section></div>
+<div id="search" hidden><section><h2>馆藏检索</h2><div class="row"><input id="lookup" type="search" placeholder="书名、作者、馆藏码、ISBN、架号"><button class="primary" id="findScan">扫条码</button></div><button id="isbnScan">扫 ISBN · 仅查版本，不定位单册</button><p id="total"></p><div id="results"></div></section></div>
+<div id="guide" hidden><section><h2 id="guideTitle"></h2><div id="lens"><video id="live" autoplay playsinline muted></video><span id="cross" hidden style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:white;text-shadow:0 0 5px black;font-size:36px">⊕</span><strong id="target"></strong></div><div id="cal" hidden><input id="ref" maxlength="3" placeholder="准星处柜号，如 B07（共用标牌须区分单柜）"><button id="fix" class="primary">准星已对准该柜中心 · 锚定</button></div><p id="direction"></p><div class="row"><button id="backMap">返回书架</button><button id="arrive" class="primary">到架登记</button></div></section></div>
+<div id="collect" hidden>
+<section><b>01　确定位置</b><input id="team" maxlength="24" placeholder="小组编号（选填，不填姓名）">
+<select id="kind"><option>在架图书</option><option>未上架图书</option><option>书架层照</option></select>
+<div class="row" id="where"><select id="shelf"></select><select id="level"></select></div>
+<input id="box" hidden maxlength="35" placeholder="箱号 / 桌号，如 C01"><p>层号从上往下数。先核架号，再拍摄。中华续道藏加工后由老师安排入经书室。</p></section>
+<section><b>02　采集资料</b><video id="video" muted playsinline autoplay hidden></video><img id="photo" hidden alt="本条照片">
+<div class="row"><button id="scan">扫馆藏码</button><button id="shoot">开相机拍照</button><button id="stop" hidden>取消</button></div><button hidden id="discard">移除本条照片</button>
+<div id="book"><input id="barcode" maxlength="40" placeholder="馆藏条码（不是 ISBN），可手填"><input id="title" maxlength="100" placeholder="书名 / 系列（未加工书必填）"><div class="row"><input id="volume" maxlength="30" placeholder="卷 / 册号"><input id="pages" type="number" min="1" max="99999" placeholder="页数"></div></div>
+<input id="note" maxlength="160" placeholder="位置、版本、异常等备注"><p>只拍书脊、书架或版权页，避开人脸与借阅信息。核对后逐条保存。</p><button class="primary" id="save" disabled>保存到本机</button></section>
+<section><b id="count">03　本机记录</b><p>点记录看详情。提交后，书名、条码、卷册、页数及位置将公开显示，标注「未核验」。照片、小组和备注仅供后台审核。每批最多 10 MB，退回后可重新登记。请勿拍人脸或个人信息。</p>
+<div class="row"><button class="primary" id="submit" disabled>提交补录</button><button id="refresh" disabled>刷新审核状态</button></div><div id="list"></div><button id="undo" disabled>删除最后一条草稿</button><button id="export" disabled>导出本批备份</button><button id="clear" disabled>已备份，清空本机记录</button></section></div></main><nav><button data-tab="home" class="on">3D 书架</button><button data-tab="search">查书扫码</button><button data-tab="collect">现场补录</button><button data-tab="records">我的记录</button></nav>
+<script src="zxing.min.js"></script><script src="student.js"></script><script src="library.js"></script><script src="app.js"></script><script type="module" src="map.js"></script></html>

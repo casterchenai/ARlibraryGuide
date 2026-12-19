@@ -1,3 +1,10 @@
+# 道图书馆 · 统一候选版 v0.5（versionCode 5，未上线）
+唯一源码仓库 casterchenai/ARlibraryGuide。先读 [AGENTS.md](AGENTS.md) 和 [评审与验收](docs/统一评审-v0.5.md)。
+[安装包](dist/道图书馆-v0.5.apk) · SHA-256 bb282c8deda5584df0bcc973dfa6495d1aef20a9da790589869dd8e433b04a7e
+
+Windows 设置 ANDROID_SDK_ROOT（SDK 34、build-tools 34.0.0）、JAVA_HOME（JDK17）、LIBRARY_ANDROID_KEYSTORE（原找架调试签名，仓库外）。执行 node --test tools/test_upload_contract.mjs 和 python tools/build_android_apk.py。须在新版 WebView 验证授权/录像/回执/导出后再考虑发布。旧版资料仅作历史参考。
+
+## 历史版本
 > **v0.4待验收交付，未上线。** 新增桌面短视频画面采集与文字对话，见[视频对话说明](docs/视频对话-v0.4.md)。仅安装APK不代表服务器新功能已经部署；门户目前仍提供v0.3。
 
 > v0.3 新增省道协 HTTPS 拍照同步，详见 [上传说明](docs/上传同步-v0.3.md)。安装包：`dist/道图找架-v0.3.apk`（内部调试签名）。下方局域网说明仅适用于旧v0.2。

@@ -8,16 +8,14 @@ function harness() {
   const window = { LibraryPortal: { refreshPhotos: () => calls.push('refresh'), openCapture: (...args) => calls.push(args) } };
   const context = vm.createContext({ window, console, localStorage: { getItem: () => null },
     document: { getElementById: id => id === 'uploadBaseState' ? state : null } });
-  const source = readFileSync(new URL('../app/assets/www/shelf3d.js', import.meta.url), 'utf8')
-    .replace(/^import .*;$/gm, '')
-    .replace("const Y = new THREE.Vector3(0, 1, 0);", "const THREE = { Clock: class {} }; const Y = {};");
+  const source = 'const $=id=>document.getElementById(id);const focusId=null;function shelfAt(){};'+readFileSync(new URL('../app/assets/www/app.js',import.meta.url),'utf8').split('initActions();')[0];
   vm.runInContext(source, context);
   return { context, window, state, calls };
 }
 test('APP forwards only shelf/slot to native HTTPS capture, no legacy raw-JPEG upload', () => {
   const h = harness(); vm.runInContext("openCapture('A12', 2)", h.context);
   assert.deepEqual(h.calls[0], ['A12', 'L2']);
-  const source = readFileSync(new URL('../app/assets/www/shelf3d.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../app/assets/www/app.js', import.meta.url), 'utf8');
   assert.ok(!source.includes('/api/photo/')); assert.ok(!source.includes("fetch(base + '/api/photos'"));
 });
 test('authoritative shared index distinguishes whole photos from layer photos and validates bounds', () => {
@@ -56,5 +54,25 @@ test('video discussion opens only fixed official activity and accepts content vi
   assert.ok(!portal.includes('RESOURCE_AUDIO_CAPTURE'));
   assert.ok(!portal.includes('addJavascriptInterface'));
   assert.ok(html.includes('id="btnSceneTop"')); assert.ok(js.includes('window.LibraryPortal.openScene()'));
-  assert.ok(read('../app/android/AndroidManifest.xml').includes('android:versionCode="4"'));
+  assert.ok(read('../app/android/AndroidManifest.xml').includes('android:versionCode="5"'));
+});
+
+test('Code 39 optical decode preserves zeros and matches one catalog copy', async () => {
+  const {default:z}=await import('../app/assets/www/zxing.min.js');
+  const sym={'*':0x094,'0':0x034,'3':0x160,'7':0x025};
+  const line=Array(40).fill(255);
+  for (const char of '*0000037*') {
+    for(let i=8;i>=0;i--) line.push(...Array(sym[char]&(1<<i)?9:3).fill(i%2?255:0));
+    line.push(255,255,255);
+  }
+  line.push(...Array(40).fill(255));
+  const image=new Uint8ClampedArray(Array(100).fill(line).flat());
+  const result=new z.MultiFormatReader().decode(new z.BinaryBitmap(new z.HybridBinarizer(new z.RGBLuminanceSource(image,line.length,100))),
+    new Map([[z.DecodeHintType.POSSIBLE_FORMATS,[z.BarcodeFormat.CODE_39]]]));
+  assert.equal(result.getText(),'0000037');
+  const data=name=>JSON.parse(readFileSync(new URL('../app/assets/www/'+name+'.json',import.meta.url)));
+  assert.equal(data('books').filter(b=>b.i===result.getText()).length,1);
+  const shelves=data('shelves').shelves;
+  assert.equal(new Set(shelves.map(s=>s.id)).size,67);
+  assert.equal(shelves.reduce((n,s)=>n+s.levels,0),375);
 });

@@ -97,7 +97,7 @@ public class PortalActivity extends Activity {
             }
         });
         setContentView(web);
-        if (getIntent().getBooleanExtra("scene", false)) web.loadUrl("https://gddaoist.org.cn/library/scene?app=android");
+        if (getIntent().getBooleanExtra("scene", false)) web.loadUrl("https://gddaoist.org.cn/library/scene?app=android#book=" + getIntent().getStringExtra("barcode"));
         else web.loadUrl("https://gddaoist.org.cn/library/shelf-planning/capture?shelf=" + shelf + "&slot=" + slot + "&app=android");
     }
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] grants) {

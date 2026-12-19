@@ -11,7 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANDROID = os.path.join(ROOT, "app", "android")
 ASSETS = os.path.join(ROOT, "app", "assets")
 BUILD = os.path.abspath(os.environ.get("LIBRARY_ANDROID_BUILD_DIR") or os.path.join(ROOT, "build"))
-OUT = os.path.abspath(os.environ.get("LIBRARY_ANDROID_APK_OUT") or os.path.join(ROOT, "dist", "道图找架-v0.4.apk"))
+OUT = os.path.abspath(os.environ.get("LIBRARY_ANDROID_APK_OUT") or os.path.join(ROOT, "dist", "道图书馆-v0.5.apk"))
 KEYSTORE = os.environ.get("LIBRARY_ANDROID_KEYSTORE") or os.path.join(ROOT, ".signing", "debug.keystore")
 
 # Priority: env ANDROID_SDK_ROOT / JAVA_HOME, then local android-build (handover workspace).
@@ -34,7 +34,7 @@ ENV["PATH"] = os.path.join(JDK, "bin") + os.pathsep + ENV.get("PATH", "")
 
 
 def run(args, cwd=None):
-    print("+", " ".join(args), flush=True)
+    print("+", args[0], flush=True)
     p = subprocess.run(args, cwd=cwd, env=ENV, capture_output=True, text=True,
                        encoding="utf-8", errors="replace")
     if p.stdout.strip():
@@ -69,6 +69,8 @@ def main():
     os.makedirs(classes)
     os.makedirs(dex)
 
+    resources = os.path.join(BUILD, "res.zip")
+    run([AAPT2, "compile", "--dir", os.path.join(ANDROID, "res"), "-o", resources])
     unsigned = os.path.join(BUILD, "unsigned.apk")
     run([
         AAPT2, "link", "-o", unsigned,
@@ -77,8 +79,7 @@ def main():
         "-A", ASSETS,
         "--min-sdk-version", "24",
         "--target-sdk-version", "34",
-        "--version-code", "3",
-        "--version-name", "0.3",
+        resources,
     ])
 
     java_files = []
@@ -106,17 +107,7 @@ def main():
     aligned = os.path.join(BUILD, "aligned.apk")
     run([ZIPALIGN, "-f", "4", unsigned, aligned])
 
-    if not os.path.exists(KEYSTORE):
-        os.makedirs(os.path.dirname(KEYSTORE), exist_ok=True)
-        run([
-            KEYTOOL, "-genkeypair", "-v",
-            "-keystore", KEYSTORE,
-            "-alias", "androiddebugkey",
-            "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000",
-            "-storepass", "android", "-keypass", "android",
-            "-dname", "CN=Android Debug,O=Android,C=US",
-        ])
-
+    if not os.path.isfile(KEYSTORE): raise SystemExit("请指定原签名文件")
     if os.path.exists(OUT):
         os.remove(OUT)
     run([
@@ -129,6 +120,7 @@ def main():
         aligned,
     ])
     verified = run([APKSIGNER, "verify", "--print-certs", OUT])
+    if "cfbf62ab57ac6b65758f7c982643e17682944ce9734df188a2907b943d9744a7" not in verified.stdout: raise SystemExit("非找架升级签名")
     baseline = os.path.join(ROOT, "dist", "道图找架-v0.2.apk")
     if os.path.isfile(baseline):
         prior = run([APKSIGNER, "verify", "--print-certs", baseline])

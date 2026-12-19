@@ -79,7 +79,7 @@
           <div class="ar-card">
             <h3 id="arTitle">前往推荐架区</h3>
             <ol class="steps" id="arSteps"></ol>
-            <div class="ar-note">相机叠加指引：当前版本显示目标架区、优先架和行走步骤；真正的空间锚定导航需后续 ARCore 版本。</div>
+            <div class="ar-note">相机叠加指引：当前版本显示目标架区、优先架和行走步骤；四点校准用于保存照片内的柜面/层定位，不是持续空间跟踪，勿据此自动放书。</div>
             <div class="ar-actions">
               <button id="btnArMap" class="btn ghost small">看分区图</button>
               <button id="btnArDone" class="btn gold small">已到架位</button>
@@ -142,16 +142,16 @@
       <div class="card">
         <div class="micro" style="line-height:1.9">
           <b style="color:var(--ink)">补拍上传服务器</b><br>
-          手机与电脑需在同一 Wi-Fi；电脑端运行书架规划器（默认 8788 端口），填电脑局域网 IP。
+          直接连接省道协 HTTPS 上传接口，无需电脑或同一 Wi-Fi。首次在拍照页登录；只有已有授权的超级管理员可上传。正式页可进入四点校准、AI草稿与现场台账。
         </div>
         <div class="row" style="margin-top:8px">
-          <input id="uploadBase" class="input" placeholder="http://192.168.110.x:8788">
-          <button id="btnSaveUploadBase" class="btn gold small">保存</button>
+          <input id="uploadBase" class="input" value="https://gddaoist.org.cn" readonly>
+          <button id="btnSaveUploadBase" class="btn gold small">登录／采集AI台账</button>
         </div>
         <div id="uploadBaseState" class="micro" style="margin-top:6px"></div>
       </div>
       <div class="card">
-        <div class="micro">版本：MVP 0.2 · 离线数据 + 3D 补拍 · 仅内部使用</div>
+        <div class="micro">版本：MVP 0.3 · 离线检索 + 省道协拍照同步 · 仅内部使用</div>
       </div>
     </section>
   </main>
@@ -168,7 +168,7 @@
       </div>
     </div>
     <div class="capture-bottom">
-      <div id="captureError" class="micro">照片会先上传到书架规划服务器，再由电脑端汇总提交。</div>
+      <div id="captureError" class="micro">正式上传请进入省道协HTTPS采集页，无需电脑中转。</div>
       <button id="btnCaptureShoot" class="btn gold block">拍照并上传</button>
     </div>
   </div>

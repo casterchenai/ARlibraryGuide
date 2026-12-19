@@ -374,7 +374,7 @@
   }
 
   function uploadBase() {
-    return (localStorage.getItem('shelfUploadBase') || 'http://127.0.0.1:8788').replace(/\/$/, '');
+    return 'https://gddaoist.org.cn';
   }
 
   function loadUploadSettings() {
@@ -384,22 +384,10 @@
     if (stateEl) stateEl.textContent = '';
   }
 
-  async function testUploadSettings() {
-    const base = uploadBase();
-    const stateEl = $("uploadBaseState");
-    if (!stateEl) return;
-    stateEl.className = 'micro';
-    stateEl.textContent = '正在测试连接…';
-    try {
-      const r = await fetch(base + '/api/health', { cache: 'no-store' });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      stateEl.className = 'micro ok';
-      stateEl.textContent = '连接正常：' + base;
-      toast('上传服务器连接正常');
-    } catch (e) {
-      stateEl.className = 'micro err';
-      stateEl.textContent = '连接失败：' + e.message + '（检查电脑 IP、8788 端口和同一 Wi-Fi）';
-    }
+  function testUploadSettings() {
+    const state = $("uploadBaseState");
+    if (window.LibraryPortal) { window.LibraryPortal.refreshPhotos(); if (state) state.textContent = '正在同步省道协照片状态…'; }
+    else if (state) state.textContent = '请在新版 Android APP 中使用正式上传功能';
   }
 
   function bind() {
@@ -451,14 +439,8 @@
     });
     $("btnArMap").addEventListener("click", () => { stopCamera(); renderMap(currentBook ? currentBook.g : null); showView("mapView"); });
     $("btnSaveUploadBase").addEventListener("click", () => {
-      const value = ($("uploadBase").value || '').trim().replace(/\/$/, '');
-      if (!/^https?:\/\/.+/.test(value)) {
-        toast('请填写完整地址，如 http://192.168.110.20:8788');
-        return;
-      }
-      localStorage.setItem('shelfUploadBase', value);
-      window.Shelf3D?.setUploadBase?.(value);
-      testUploadSettings();
+      if (window.LibraryPortal) window.LibraryPortal.openCapture('A01', 'whole');
+      else toast('请在新版 Android APP 中登录上传，或打开省道协书架规划页');
     });
   }
 

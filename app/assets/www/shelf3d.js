@@ -20,7 +20,7 @@ let running = false;
 let clock = new THREE.Clock();
 let focusAnim = null;
 let captureStream = null;
-let uploadBase = localStorage.getItem('shelfUploadBase') || 'http://127.0.0.1:8788';
+const uploadBase = 'https://gddaoist.org.cn';
 let onlyMissing = false;
 
 function toast(text, ms = 2200) {
@@ -302,22 +302,27 @@ async function load() {
 }
 
 async function loadServerStatus() {
-  const base = (uploadBase || '').replace(/\/$/, '');
-  if (!base) return;
-  try {
-    const r = await fetch(base + '/api/photos', { cache: 'no-store' });
-    if (!r.ok) return;
-    const json = await r.json();
-    const photos = json.photos || {};
-    for (const key of Object.keys(photos)) {
-      if (key.includes('-L')) doneLayers.add(key);
-      else doneWhole.add(key);
-    }
-    for (const shelfId of shelfGroups.keys()) refreshLabel(shelfId);
-  } catch {
-    // Server not reachable: keep offline status manifest.
-  }
+  if (window.LibraryPortal) window.LibraryPortal.refreshPhotos();
 }
+window.onLibraryPhotoStatus = result => {
+  const state = document.getElementById('uploadBaseState');
+  if (result.error) { if (state) state.textContent = result.error + '；保留上次状态，不视为实时结果'; return; }
+  if (!Array.isArray(result.photos)) return;
+  doneLayers.clear(); doneWhole.clear();
+  for (const p of result.photos) {
+    if (!/^(A(0[1-9]|[1-3][0-9]|40)|B(0[1-9]|1[0-9]|2[0-7]))$/.test(p.shelfId)) continue;
+    if (p.slot === 'whole') doneWhole.add(p.shelfId);
+    else if (/^L[1-6]$/.test(p.slot) && !(p.shelfId.startsWith('B') && p.slot === 'L6')) doneLayers.add(`${p.shelfId}-${p.slot}`);
+  }
+  for (const mesh of layerMeshes) {
+    const done = layerDone(mesh.userData.shelfId, mesh.userData.level);
+    mesh.material.color.setHex(done ? DONE : GOLD); mesh.material.opacity = done ? 0.16 : 0.65;
+  }
+  for (const shelf of shelfGroups.keys()) refreshLabel(shelf);
+  if (selectedShelf && data) showLayerLabels(data.shelves.find(s => s.id === selectedShelf));
+  updateHud();
+  if (state) state.textContent = `已从省道协同步：整架 ${doneWhole.size} 张，层照 ${doneLayers.size} 张`;
+};
 
 function updateHud() {
   if (!data) return;
@@ -328,9 +333,9 @@ function updateHud() {
   if (p) p.textContent = `${data.shelves.length} 架 · ${total} 层 · 已补 ${done} · 还缺 ${missing}`;
   const banner = document.getElementById('shelf3dBanner');
   if (banner) {
-    const needsServer = /127\.0\.0\.1|localhost/.test(uploadBase);
+    const needsServer = false;
     banner.textContent = missing > 0
-      ? `金色发光的书架还缺层照片：还有 ${missing} 层需要补拍，点击书架进入正面${needsServer ? '；上传前请在「说明」里填电脑 IP' : ''}`
+      ? `金色发光的书架还缺层照片：还有 ${missing} 层需要补拍，点击书架进入正面${needsServer ? '' : '；拍照上传需登录省道协账号'}`
       : '所有书架层照片已补齐，可回到馆藏检索核对其余资料';
     banner.style.background = missing > 0 ? 'rgba(201,154,59,.92)' : 'rgba(79,124,92,.92)';
     banner.style.color = missing > 0 ? '#241b0e' : '#f5efe4';
@@ -530,19 +535,8 @@ function animate() {
 }
 
 function openCapture(shelfId, level) {
-  const sheet = document.getElementById('captureSheet');
-  const target = document.getElementById('captureTarget');
-  const sub = document.getElementById('captureSub');
-  const err = document.getElementById('captureError');
-  if (!sheet) return;
-  target.textContent = `${shelfId} · 第 ${level} 层`;
-  sub.textContent = '正对该层，让整层书脊占满画面；拍完自动上传';
-  err.textContent = '照片会先上传到书架规划服务器，再由电脑端汇总提交。';
-  err.className = 'micro';
-  sheet.classList.remove('hidden');
-  sheet.dataset.shelf = shelfId;
-  sheet.dataset.level = String(level);
-  startCaptureCamera();
+  if (window.LibraryPortal) window.LibraryPortal.openCapture(shelfId, `L${level}`);
+  else toast('正式拍照上传请在新版 Android APP 中使用，或打开省道协书架规划页');
 }
 
 async function startCaptureCamera() {
@@ -574,53 +568,10 @@ function closeCapture() {
   }
 }
 
-async function shoot() {
-  const sheet = document.getElementById('captureSheet');
-  const video = document.getElementById('captureVideo');
-  const btn = document.getElementById('btnCaptureShoot');
-  const err = document.getElementById('captureError');
-  if (!sheet || !video) return;
-  if (!video.videoWidth) {
-    err.textContent = '相机还没准备好，请稍等一秒再拍';
-    err.className = 'micro err';
-    return;
-  }
-  const shelfId = sheet.dataset.shelf;
-  const level = Number(sheet.dataset.level);
-  const canvas = document.createElement('canvas');
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-  canvas.getContext('2d').drawImage(video, 0, 0);
-  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
-  if (!blob) return;
-  btn.disabled = true;
-  btn.textContent = '上传中…';
-  err.textContent = '正在上传到 ' + uploadBase + ' …';
-  err.className = 'micro';
-  try {
-    const base = (uploadBase || '').replace(/\/$/, '');
-    const res = await fetch(`${base}/api/photo/${shelfId}/L${level}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'image/jpeg' },
-      body: blob,
-    });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(body.error || 'HTTP ' + res.status);
-    markDone(shelfId, level);
-    closeCapture();
-    toast(`${shelfId} 第 ${level} 层已上传`);
-  } catch (e) {
-    err.textContent = '上传失败：' + e.message + '。请检查上传服务器地址和同一 Wi-Fi。';
-    err.className = 'micro err';
-  } finally {
-    btn.disabled = false;
-    btn.textContent = '拍照并上传';
-  }
-}
 
 function bindCapture() {
   document.getElementById('btnCaptureClose').addEventListener('click', closeCapture);
-  document.getElementById('btnCaptureShoot').addEventListener('click', () => void shoot());
+  document.getElementById('btnCaptureShoot').addEventListener('click', () => toast('请使用正式拍照上传页'));
   document.getElementById('btnShelf3dReset').addEventListener('click', resetView);
   document.getElementById('btnShelf3dReset2').addEventListener('click', resetView);
   document.getElementById('btnShelf3dBatch').addEventListener('click', () => {
@@ -680,8 +631,8 @@ window.Shelf3D = {
   deactivate,
   resize,
   setUploadBase(value) {
-    uploadBase = (value || '').replace(/\/$/, '');
-    localStorage.setItem('shelfUploadBase', uploadBase);
+    // Formal upload origin is fixed; legacy LAN settings cannot redirect authentication.
+    void value;
     void loadServerStatus();
   },
 };

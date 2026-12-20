@@ -8,6 +8,7 @@ function el(tag,content,cls=''){
 function action(label,fn){const b=el('button',label);b.onclick=fn;return b;}
 function showTab(next){
   if(window.wizardBusy?.())return;
+  if(next!=='guide')window.chatScan12=null;
   if(tab==='studio'&&next==='studio')return;
   if(tab==='home'&&!$('wizard').hidden){window.stopWizard();resetRoute();}
   if(tab==='home'&&next!=='home'&&next!=='guide'&&(window.placing||station||!$('aiCard').hidden))resetRoute();
@@ -142,7 +143,7 @@ function searchBooks(){
   if(!found.length)$('results').append(el('p',q?'未找到。请在桌面 RFID 读写器完成磁条、ISBN 和馆藏条码绑定，等待书目更新。':'输入书名或扫描条码查找馆藏，也可输入架号。'));
 }
 $('lookup').oninput=()=>{forceCopy=false;searchBooks();};
-function lookupCode(code,copy=false){forceCopy=copy;$('lookup').value=code;showTab('search');}
+function lookupCode(code,copy=false){if(window.chatScan12&&tab==='guide'){window.chatScan12(code);return;}forceCopy=copy;$('lookup').value=code;showTab('search');}
 $('findScan').onclick=()=>scanSearch(false);
 $('isbnScan').onclick=()=>scanSearch(true);
 function scanSearch(isbn){

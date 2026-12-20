@@ -94,6 +94,7 @@
   }
   const measurements=['gapWidth','gapHeight','bookWidth','bookTall'];
   function clearDraft(){
+    draftShelf='';
     $('shareTable').checked=false;$('shareLevel').value='';$('recommend').checked=true;media=null;strip();filming=false;mode='text';$('question').value='';$('attach').checked=true;
     for(const k of measurements)$(k).value='';
   }
@@ -133,7 +134,12 @@
   function revoke(){$('consent').checked=false;render();}
   function render(){
     const live=mode==='live',busy=mode==='sampling'||mode==='opening',cameraOn=live||mode==='ready';
-    const compose=!!media||mode==='text';
+    const compose=true;
+    $('plus12').disabled=pending||unknown;
+    $('welcome12').hidden=!!(turns.length||media||cameraOn||busy||text('question'));
+    $('videoWide').disabled=live;
+    $('question').style.height='auto';
+    $('question').style.height=Math.min(120,$('question').scrollHeight||54)+'px';
     $('cameraTools').hidden=!filming;
     $('deskTools').hidden=cameraOn||busy;
     $('talk').setAttribute('aria-pressed',String(!filming));
@@ -159,7 +165,7 @@
     $('login').hidden=cameraOn||busy||loggedIn!==false;
     if(loggedIn===false)$('send').hidden=true;else $('send').hidden=false;
     $('refreshChat').hidden=cameraOn||busy||(!lastId&&!read('discussion-v1'));
-    $('record').textContent=live?'结束录制':mode==='ready'?'开始录制':media?'重新拍摄':'打开相机';
+    $('record').textContent=live?'结束录制':mode==='ready'?(still12?'拍下照片':'开始录制'):media?'重新拍摄':'打开相机';
     $('record').disabled=busy||pending;
     $('compose').hidden=!compose||busy||cameraOn;
     $('sceneChoice').hidden=busy||cameraOn;
@@ -175,7 +181,7 @@
     $('newChat').hidden=busy||cameraOn||(!turns.length&&!lastId);
     $('send').disabled=overflow||pending||unknown||!enabled||loggedIn!==true||!text('question')||turns.length>=12||
       total+(media?.frames.length||0)>24||turns.some(t=>t.status==='pending');
-    $('send').textContent=loggedIn===false?'请先登录管理员':!enabled?'等待服务器启用模型':overflow?'超过 3000 字，请缩短问题':pending?'正在连接…':media?'发送 '+media.frames.length+' 张画面和问题':'发送问题';
+    $('send').textContent=loggedIn===false?'请先登录管理员':!enabled?'等待服务器启用模型':overflow?'超过 3000 字，请缩短问题':pending?'正在连接…':media?'发送 · '+media.frames.length:'发送';
     for(const id of ['discard','importMedia','newChat','login','refreshChat','question','sceneShelf','table','cabinet','consent','onlyText'])$(id).disabled=pending;
     if(turns.length>=12||total+(media?.frames.length||0)>24)note('本次对话已达上限，请减少画面或新建对话。');
   }
@@ -185,7 +191,7 @@
     camera?.getTracks().forEach(t=>t.stop());camera=null;$('preview').srcObject=null;
   }
   function cancel(){
-    ++epoch;task?.abort();stopVideo();mode=media?'text':'idle';revoke();
+    ++epoch;$('record').disabled=false;task?.abort();stopVideo();mode=media?'text':'idle';revoke();
     tip(media?'保留上次预览。':'未发送画面。可重新录制或从相册选择。');
   }
   function strip(){
@@ -210,7 +216,61 @@
     }catch(e){if(id!==epoch)return;mode=media?'text':'idle';tip(e.message+'。可从相册选择其他视频。');}
     render();
   }
+  let still12='',videoDevice='',draftShelf='';
+  const menu=$('menu12');
+  $('plus12').onclick=()=>{$('choose12').hidden=true;$('grid12').hidden=false;menu.showModal();};
+  $('close12').onclick=()=>menu.close();
+  function append12(value){
+    const q=$('question'),next=[q.value.trim(),value].filter(Boolean).join('\n');
+    if(next.length>900){note('问题太长，请缩短后重新添加。');return;}
+    q.value=next;revoke();q.focus();q.setSelectionRange(next.length,next.length);
+  }
+  $('start12').onclick=()=>append12($('start12').textContent);
+  for(const isbn of [true,false])$(isbn?'isbn12':'copy12').onclick=()=>{
+    menu.close();scanSearch(isbn);
+    window.chatScan12=code=>{showTab('studio');append12((isbn?'ISBN：':'馆藏条码：')+code);};
+    $('backMap').textContent='返回对话';$('backMap').onclick=()=>showTab('studio');
+  };
+  for(const old of [true,false])$(old?'old12':'place12').onclick=()=>{
+    const loc=$('location12'),level=$('level12');
+    $('choose12').hidden=false;$('grid12').hidden=true;
+    loc.replaceChildren(...shelves.map(s=>new Option(s.id,s.id)));loc.value=focusId;
+    loc.onchange=()=>{
+      const id=loc.value;
+      level.replaceChildren();
+      if(!old||doneWhole.has(id))level.add(new Option(old?'整柜 · 最新存档':'整柜',''));
+      for(let i=1;i<=shelfAt(id).levels;i++)if(!old||doneLayers.has(id+'-L'+i))level.add(new Option('第 '+i+' 层'+(old?' · 最新存档':''),String(i)));
+      $('add12').disabled=!level.options.length;
+      $('add12').textContent=!level.options.length?'暂无照片':old?'发送时调取这张参考图':'加入柜层 · 不共享';
+    };
+    loc.onchange();
+    $('add12').onclick=()=>{
+      menu.close();
+      const place=loc.value+(level.value?'-L'+level.value:'');
+      if(!old){draftShelf=loc.value;$('sceneShelf').value=loc.value;choose('cabinet');}
+      append12(old?'请调取 '+place+' 的历史参考照片核对现状。':'核对位置：'+place);
+    };
+  };
+  for(const id of ['album12','cover12','video12','snap12'])$(id).onclick=()=>{
+    if(media&&!confirm('用新画面替换当前附件？文字会保留。'))return;
+    menu.close();still12=id==='snap12'||id==='cover12'?id:'';videoDevice='';
+    if(id==='album12'){$('mediaFile').click();return;}
+    filming=true;choose(draftShelf?'cabinet':'table');$('record').click();
+  };
   $('record').onclick=async()=>{
+    if(mode==='ready'&&still12){
+      const v=$('preview'),c=document.createElement('canvas');
+      if(v.readyState<2){tip('等待相机画面…');await new Promise(resolve=>setTimeout(resolve,350));}
+      if(mode!=='ready'||!v.videoWidth||v.readyState<2){tip('相机尚未就绪，请再点一次。');return;}
+      c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+      const seq=epoch;stopVideo();mode='sampling';render();
+      c.toBlob(blob=>{
+        if(epoch!==seq)return;
+        if(!blob){cancel();return;}
+        if(still12==='cover12'&&!text('question'))$('question').value='请识别封面书名、作者和卷次，结合馆藏判断，不要猜条码。';
+        process(blob);
+      },'image/jpeg',.92);return;
+    }
     if(mode==='live'){stopVideo();mode='sampling';render();return;}
     if(mode==='ready'){
       const id=epoch,chunks=[];
@@ -237,13 +297,16 @@
     }
     const id=++epoch;mode='opening';revoke();tip('正在打开后置相机…');
     try{
-      if(!window.MediaRecorder)throw Error();
-      const input=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false});
+      if(!still12&&!window.MediaRecorder)throw Error();
+      const input=await navigator.mediaDevices.getUserMedia({video:{...(videoDevice?{deviceId:{exact:videoDevice}}:{facingMode:{ideal:'environment'}}),width:{ideal:still12?1920:1280}},audio:false});
       if(id!==epoch){input.getTracks().forEach(t=>t.stop());return;}
-      camera=input;window.videoLens?.(input);$('preview').srcObject=input;mode='ready';render();
-      await $('preview').play();if(id!==epoch)return;
+      camera=input;$('record').disabled=true;window.videoLens?.(input,device=>{
+        if(camera!==input||mode!=='ready')return;
+        stopVideo();videoDevice=device;mode='idle';$('record').click();
+      });$('preview').srcObject=input;mode='ready';render();
+      await $('preview').play();$('record').disabled=false;if(id!==epoch)return;
       if(mode!=='ready')return;
-      $('counter').textContent='取景 · 静音';tip('对准书脊或封面，准备好后开始录制。');
+      $('counter').textContent='取景 · 静音';tip(still12?'对准书脊或封面，保持画面清晰。':'对准书脊或封面，准备好后开始录制。');
     }catch{if(id===epoch){failedCamera=true;cancel();tip('无法打开相机，请检查相机权限或选择相册视频。');}}
   };
   $('discard').onclick=()=>{
@@ -252,16 +315,16 @@
   };
   $('importMedia').onclick=()=>$('mediaFile').click();
   $('outside').onclick=()=>$('nativeFile').click();
-  $('nativeFile').onchange=$('mediaFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)process(file);};
+  $('nativeFile').onchange=$('mediaFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file){filming=true;choose(draftShelf?'cabinet':'table');process(file);}};
   $('onlyText').onclick=()=>switchMode(false);
   function choose(value){
-    scene=value;$('shareTable').checked=false;levelOptions();$('sceneShelf').hidden=value!=='cabinet';
+    draftShelf=value==='cabinet'?text('sceneShelf'):'';scene=value;$('shareTable').checked=false;levelOptions();$('sceneShelf').hidden=value!=='cabinet';
     for(const k of ['table','cabinet'])$(k).setAttribute('aria-pressed',String(k===scene));
     revoke();
   }
   $('table').onclick=()=>choose('table');
   $('cabinet').onclick=()=>{$('sceneShelf').value=focusId;choose('cabinet');};
-  $('sceneShelf').onchange=()=>{levelOptions();revoke();};$('shareLevel').onchange=revoke;$('question').oninput=revoke;$('consent').onchange=render;
+  $('sceneShelf').onchange=()=>{draftShelf=text('sceneShelf');levelOptions();revoke();};$('shareLevel').onchange=revoke;$('question').oninput=revoke;$('consent').onchange=render;
   let ledgerTask=null,ledgerQuery='pending',ledgerOffset=0;
   const ledgerNote=s=>$('ledgerStatus').textContent=s;
   function ledger(data){
@@ -383,7 +446,7 @@
       const title=/《([^》]{2,80})》/.exec(t.answer)?.[1];
       if(title)$('history').append(action('查馆藏 · '+title,()=>lookupCode(title)));
     }
-    $('history').scrollTop=$('history').scrollHeight;
+    requestAnimationFrame(()=>{$('history').scrollTop=$('history').scrollHeight;});
     const reasons=(result.ai.reasons||[]).map(k=>({
       switch:'服务器未启用 LIBRARY_SURVEY_AI_ENABLED=true',
       configuration:'模型配置不完整，请核对密钥、模型名称与服务地址',

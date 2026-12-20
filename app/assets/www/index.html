@@ -83,6 +83,26 @@ body.shoot10 #wizard{overflow-y:auto}
 #finder #frame10 #cam9{position:absolute;top:50%;left:50%;max-height:none;max-width:none}
 #finder #trace{z-index:1}#finder #aim{z-index:2}
 #ledgerRows{max-height:48vh;overflow:auto}#ledgerRows p{margin:4px 0}.ledgerRow{padding:10px 0;border-top:1px solid #dae7df}#ledgerQuery{width:64%;min-width:0}#ledgerSearch{width:32%}#shareLevel{width:100%}#shareBox{margin:10px 0}#shareBox p,.evidence11{font-size:13px;color:#175b49}
+
+#deskTools>.row,body:not(.video10) #studio #record,body:not(.video10) #studio #importMedia,body:not(.video10) #studio #onlyText{display:none}
+#studio>section{display:flex;flex-direction:column;min-height:calc(100dvh - 181px);padding:12px}
+#deskTools{order:-1}#studio>section>.row:first-child{order:-2}
+#studio #history{flex:1;max-height:49dvh;overflow:auto;margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#studio #history .mine{border-radius:18px 18px 3px 18px;width:fit-content;max-width:90%;margin:12px 0 12px auto;padding:10px 14px}
+#welcome12{flex:1;padding:5vh 6px 18px}#welcome12 b{font-size:21px}
+#studio #compose{order:9;background:#fff;border:1px solid #c8dad2;border-radius:22px;padding:6px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+#bar12{display:flex;gap:4px;align-items:center;flex:1;min-width:130px}
+#studio #plus12{border-radius:50%;width:40px;min-height:40px;padding:0;font-size:25px;background:#edf4ef;color:#16594a}
+#studio #question{flex:1;min-width:0;resize:none;border:none;padding:6px;font:16px/1.4 system-ui;margin:0;min-height:44px}
+#studio #send{width:auto;border-radius:24px;padding:6px 12px;min-height:42px;margin:0;font-size:14px}
+#studio #notice9,#studio #thin9{order:3;width:100%;font-size:12px;margin:0}#studio #thin9 summary{font-size:12px;padding:3px}
+#studio #chatState{font-size:12px;padding:5px;margin:3px 0}
+#menu12{width:min(94vw,430px);max-height:85dvh;border:0;border-radius:22px;padding:18px;color:#15443a;margin:auto auto 12px}
+#menu12::backdrop{background:#071e1c66}#menu12 #close12{width:auto;margin-left:auto;background:none}
+#grid12{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+#grid12 button{font-size:15px;padding:10px 4px;background:#eff5f2;color:#14483c;border-radius:14px}
+#choose12 select{width:100%;margin:4px 0}
+#studio #refreshChat{width:auto;min-height:32px;padding:4px 8px;font-size:13px;margin-left:auto;background:none;color:#155747}#studio #chatState{background:none;color:#516c63}#studio [hidden]{display:none!important}#grid12[hidden]{display:none!important}
 </style><header><img src="logo.png" alt=""><div><b>道图书馆</b><span>广东省道教学院图书馆</span></div><button id="reload">同步架位</button></header>
 <div id="msg" role="status"></div><main>
 <div id="home"><section><p id="stage9">现场采集 · 第 1 步</p>
@@ -113,12 +133,12 @@ body.shoot10 #wizard{overflow-y:auto}
 <details hidden><summary>管理采集 · 当前所选柜层</summary><div class="row"><button id="whole">整柜 / 四角标定</button><button id="layer">本层上传</button></div>
 <button id="photoSync">同步照片状态</button><p id="uploadBaseState">需登录管理账号</p></details></section><section><p id="network">正在读取架位…</p><div id="shelfBooks"></div></section></div>
 <div id="studio" hidden><section>
-<div class="row"><h2>现状梳理及建议</h2><button id="newChat">新对话</button></div>
-<p>已接入馆藏书目、书柜布局和核验架位。说说现场情况，或拍一段视频。</p><details id="ledgerBox"><summary>全馆共享台账 · 查询与核实</summary>
+<div class="row"><h2>排架助手</h2><button id="newChat">新对话</button></div>
+<details id="ledgerBox"><summary>全馆共享台账 · 查询与核实</summary>
 <p>书目来自 SQL 快照。位置以逐册核实为准，未核不代表未上架。</p>
 <div class="row"><input id="ledgerQuery" placeholder="条码 / A01 / A01-L3"><button id="ledgerSearch">查询</button></div>
 <div class="row"><button id="ledgerPending">待核线索</button><button id="ledgerAll">全部书目</button></div>
-<p id="ledgerStatus" role="status"></p><div id="ledgerRows"></div></details><div id="history"></div><button id="resultMap" hidden></button>
+<p id="ledgerStatus" role="status"></p><div id="ledgerRows"></div></details><div id="welcome12"><b>今天想整理哪一排？</b><p>直接提问，或点 ＋ 加入现场画面、条码与柜层。助手会结合馆藏和共享台账回答。</p><button id="start12">桌上的套书，先整理哪一组？</button></div><div id="history" role="log"></div><button id="resultMap" hidden></button>
 <div id="deskTools">
 <div class="row"><button id="talk" aria-pressed="true">问排架</button><button id="filmMode" aria-pressed="false">拍视频</button></div>
 <details><summary>历史对话</summary>
@@ -137,8 +157,15 @@ body.shoot10 #wizard{overflow-y:auto}
 </div><div id="film"></div>
 <div id="compose" hidden>
 <div id="quick"><button id="today">先整理哪桌？</button><button id="setBook">怎么放整套？</button><button id="checkShelf">核对当前柜</button></div>
-<label for="question">我想怎么整理</label>
-<textarea id="question" rows="3" maxlength="900" placeholder="例如：这桌书先整理哪一套？请结合现有架位给我建议。"></textarea>
+<dialog id="menu12"><div class="row"><b>加入本轮对话</b><button id="close12">关闭</button></div><div id="grid12">
+<button id="album12">相册图片 / 视频</button><button id="video12">拍摄视频</button>
+<button id="place12">书柜与层数</button><button id="old12">历史照片</button>
+<button id="copy12">扫馆藏条码</button><button id="isbn12">扫 ISBN</button>
+<button id="cover12">拍摄封面</button><button id="snap12">现场拍照</button></div>
+<div id="choose12" hidden><select id="location12" aria-label="书柜"></select><select id="level12" aria-label="层数"></select><button id="add12">加入问题</button></div>
+<p id="hint12">广角：可先用手机原生相机拍摄，再从相册选择。每轮可选一张照片或一段视频。</p></dialog>
+<div id="bar12"><button id="plus12" aria-label="添加图片、视频或馆藏资料">＋</button>
+<textarea id="question" rows="2" maxlength="900" aria-label="消息" placeholder="问排架助手…"></textarea></div>
 <label hidden><input type="checkbox" checked id="recommend" style="width:22px;height:22px">AI 推荐柜层 · 附上匹配资料并在图上查看</label>
 <p id="planInfo" hidden></p>
 <details id="spaceBox"><summary>整套尺寸与单格试算</summary>
@@ -148,11 +175,11 @@ body.shoot10 #wizard{overflow-y:auto}
 <details id="sources"><summary>本机查到的依据 · 发送前可核对</summary><pre id="proof"></pre></details>
 <label id="permission"><input id="consent" type="checkbox">同意将所选画面、问题、勾选的依据、相关馆藏与本轮所需历史对话交给配置的模型。本轮计费一次。</label>
 <details id="thin9"><summary>补充整套尺寸（可选）</summary><div id="sizes9"></div></details>
-<p id="notice9">点发送即同意将问题、所选画面、匹配的馆藏、台账和相关柜层旧照及相关对话交给配置的 AI，按次计费。请避开个人信息。</p>
-<button id="send" class="primary" disabled>发送问题</button></div>
+<p id="notice9">发送时，AI 将结合画面、馆藏、台账、相关旧照与对话分析。按次计费，请避开个人信息。</p>
+<button id="send" class="primary" disabled>发送</button></div>
 <p id="chatState" role="status"></p>
 <div class="row"><button id="login">登录管理员</button><button id="refreshChat">刷新对话</button></div>
-<p>只发送选中画面，不传原视频或声音。</p>
+
 </section></div>
 <div id="search" hidden><section><h2>找一本书</h2><p>馆藏条码找单册，ISBN 查版本，封面交给 AI 辨认。</p><div><input id="lookup" type="search" placeholder="书名、作者、馆藏码、ISBN、架号"></div><div class="row"><button class="primary" id="findScan">扫馆藏条码</button><button id="isbnScan">扫 ISBN</button><button id="cover9">拍封面</button></div><p id="total"></p><button id="resumeOld" hidden>旧记录 · 备份与回执</button><div id="results"></div></section></div>
 <div id="guide" hidden><section><h2 id="guideTitle"></h2><div id="lens"><video id="live" autoplay playsinline muted></video><span id="cross" hidden style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:white;text-shadow:0 0 5px black;font-size:36px">⊕</span><strong id="target"></strong></div><div id="cal" hidden><input id="ref" maxlength="3" placeholder="准星处柜号，如 B07（共用标牌须区分单柜）"><button id="fix" class="primary">准星已对准该柜中心 · 锚定</button></div><p id="direction"></p><div class="row"><button id="backMap">返回书架</button><button id="arrive" class="primary">到架登记</button></div></section></div>

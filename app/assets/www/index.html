@@ -51,6 +51,37 @@ nav button.on{background:#103e36!important;color:#fff!important}
 #home.capturing #station{margin-bottom:8px}
 #studio #login{background:#105549;color:white}
 #resumeOld{font-size:13px;color:#466456;background:transparent}
+body.shoot10,body.video10{overflow:hidden;background:#06130f}
+body.shoot10 #wizard,body.video10 #cameraTools{position:fixed;inset:0;z-index:110;background:#050d0b;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;padding:8px;box-sizing:border-box;color:#fff}
+body.shoot10 #finder,body.video10 #viewfinder{width:100%;flex:1;min-height:0;background:black;border-radius:0;position:relative;overflow:hidden}
+#frame10{position:relative;max-height:100%;max-width:100%;display:grid;place-items:center}
+#finder #cam9,#finder #trace{grid-area:1/1;max-width:100%;max-height:100%;width:100%;height:100%;touch-action:none;object-fit:contain}
+#finder #trace{position:absolute;inset:0}
+body.shoot10 #progress9,body.video10 #shootTip{margin:0;color:white;background:none;font-size:14px;line-height:1.4;padding:2px}
+body.shoot10 #progress9.good{color:#64ffbb}
+#tools10,#buttons10,body.video10 #cameraTools>.row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+#tools10 button,#buttons10 button,body.video10 #cameraTools button{padding:9px 12px;min-height:42px;font-size:14px;width:auto;margin:0;background:#21433a;color:white}
+#tools10 span{flex:1;text-align:center;font-size:14px;font-weight:bold}
+#buttons10 #do9,body.video10 #cameraTools #record{background:#a0f1ce;color:#10382c;flex:1}
+body.video10 #cameraTools #record{flex:none;width:100%}
+body.video10 #preview{width:100%;height:100%;position:absolute;inset:0;background:black;object-fit:contain}
+body.video10 #videoWide{position:absolute;right:8px;bottom:8px;z-index:2}
+body.shoot10 nav,body.shoot10 header,body.video10 nav,body.video10 header{display:none}
+#finder #aim{font-size:36px}
+@media(orientation:landscape){
+body.shoot10 #wizard,body.video10 #cameraTools{padding:4px 8px;gap:4px}
+body.shoot10 #finder,body.video10 #viewfinder{position:absolute;inset:0 152px 0 0;width:auto;height:100%}
+body.shoot10 #wizard> :not(#finder),body.video10 #cameraTools> :not(#viewfinder){margin-left:auto;width:136px;flex-direction:column;justify-content:center;gap:5px;flex:none}
+body.shoot10 #buttons10 button,body.shoot10 #tools10 button,body.video10 #cameraTools button{width:100%;padding:7px 5px;min-height:36px;line-height:1.3;flex:none}
+body.shoot10 #progress9,body.video10 #shootTip{font-size:12px}
+}
+
+body.shoot10 #prev9,body:not(.shoot10) #tools10{display:none}
+body:not(.shoot10) #buttons10{flex-wrap:wrap}
+body.shoot10 #wizard{overflow-y:auto}
+#finder #frame10{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+#finder #frame10 #cam9{position:absolute;top:50%;left:50%;max-height:none;max-width:none}
+#finder #trace{z-index:1}#finder #aim{z-index:2}
 </style><header><img src="logo.png" alt=""><div><b>道图书馆</b><span>广东省道教学院图书馆</span></div><button id="reload">同步架位</button></header>
 <div id="msg" role="status"></div><main>
 <div id="home"><section><p id="stage9">现场采集 · 第 1 步</p>
@@ -59,10 +90,11 @@ nav button.on{background:#103e36!important;color:#fff!important}
 <div id="wizard" hidden>
 <div id="choices" hidden><button id="single" class="primary">单层书架拍摄</button><button id="four">锚定书柜四角</button></div>
 <div id="layerChoice" hidden><label for="captureLevel">从上往下数，选择要拍的层</label><select id="captureLevel"></select><button id="startSingle" class="primary">打开相机</button></div>
-<div id="finder" hidden><video id="cam9" autoplay muted playsinline></video><canvas id="trace" hidden></canvas><div id="aim">⊕</div></div>
+<div id="tools10"><button id="close10">返回</button><span id="name10"></span><button id="wide10" hidden></button><button id="turn10" hidden>旋转 90°</button></div>
+<div id="finder" hidden><div id="frame10"><video id="cam9" autoplay muted playsinline></video><canvas id="trace" hidden></canvas><div id="aim">⊕</div></div></div>
 <p id="progress9" role="status"></p>
-<button id="do9" class="primary" hidden></button><button id="login9" hidden>登录管理账号</button>
-<div class="row"><button id="undo9" hidden>撤销上一点</button><button id="again9" hidden>重拍</button></div>
+<div id="buttons10"><button id="do9" class="primary" hidden></button><button id="login9" hidden>登录管理账号</button>
+<button id="undo9" hidden>撤销</button><button id="again9" hidden>重拍</button></div>
 <button id="ask9" hidden>把锚点画面带到问排架</button><button id="prev9">返回上一步</button>
 </div>
 <div id="map9"><canvas id="plan" width="900" height="840" style="width:100%;background:#f5efe0;border-radius:12px"></canvas>
@@ -89,7 +121,7 @@ nav button.on{background:#103e36!important;color:#fff!important}
 </details></div>
 <div id="cameraTools">
 <div id="sceneChoice"><button id="table" aria-pressed="true">桌面书本</button><button id="cabinet" aria-pressed="false">书柜</button><select id="sceneShelf" hidden aria-label="拍摄柜号"></select></div>
-<div id="viewfinder" hidden><video muted playsinline autoplay id="preview"></video><b id="counter"></b></div>
+<div id="viewfinder" hidden><video muted playsinline autoplay id="preview"></video><button id="videoWide" hidden></button><b id="counter"></b></div>
 <p id="shootTip" role="status">横向慢扫书脊，在卷号处停一下。避开人脸和借阅信息。</p>
 <button class="primary" id="record">打开相机</button>
 <div class="row"><button id="importMedia">从相册选择</button><button id="onlyText">只聊文字</button><button id="discard" hidden>移除画面</button></div>
@@ -129,4 +161,4 @@ nav button.on{background:#103e36!important;color:#fff!important}
 <input id="note" maxlength="160" placeholder="位置、版本、异常等备注"><p>只拍书脊、书架或版权页，避开人脸与借阅信息。核对后逐条保存。</p><button class="primary" id="save" disabled>保存到本机</button></section>
 <section><b id="count">03　本机记录</b><p>点记录看详情。提交后，书名、条码、卷册、页数及位置将公开显示，标注「未核验」。照片、小组和备注仅供后台审核。每批最多 10 MB，退回后可重新登记。请勿拍人脸或个人信息。</p>
 <div class="row"><button class="primary" id="submit" disabled>提交补录</button><button id="refresh" disabled>刷新审核状态</button></div><div id="list"></div><button id="undo" disabled>删除最后一条草稿</button><button id="export" disabled>导出本批备份</button><button id="clear" disabled>已备份，清空本机记录</button></section></div></main><nav><button data-tab="home" class="on"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M3 4l6-2 6 2 6-2v18l-6 2-6-2-6 2zM9 2v18M15 4v18"/></svg>找架</button><button data-tab="search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0"/></svg>查书</button><button data-tab="studio"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M2 5h14v14H2zM16 10l6-4v12l-6-4z"/></svg>问排架</button><button data-tab="records" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h16"/></svg>记录</button></nav>
-<script src="zxing.min.js"></script><script src="student.js"></script><script src="library.js"></script><script src="app.js"></script><script src="sample.js"></script><script src="adviser.js"></script><script src="placement.js"></script><script src="studio.js"></script><script src="wizard.js"></script><script type="module" src="map.js"></script></html>
+<script src="zxing.min.js"></script><script src="student.js"></script><script src="library.js"></script><script src="app.js"></script><script src="sample.js"></script><script src="adviser.js"></script><script src="placement.js"></script><script src="studio.js"></script><script src="live-corners.js"></script><script src="wizard.js"></script><script type="module" src="map.js"></script></html>

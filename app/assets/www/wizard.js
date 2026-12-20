@@ -4,11 +4,108 @@
   let phase='idle',kind='',id='',slot='',pos,cam,serial=0,points=[],frame,body,uploading=false;
   const steps=['左上','右上','右下','左下'];
   const progress=(t,good=false)=>{$('progress9').textContent=t;$('progress9').classList.toggle('good',good);};
+  const probe=document.createElement('canvas'),sample=probe.getContext('2d',{willReadFrequently:true});
+  let last=null,loop=0,cursor=null,weak=false,shape='',lens='';
+  function immersive(on){
+    document.body.classList.toggle('shoot10',on);
+    window.LibraryPortal?.immersive?.(on);
+    if(!on){cancelAnimationFrame(loop);$('wide10').hidden=true;}
+  }
+  function resetMarks(){
+    points=[];last=null;cursor=null;weak=false;shape='';
+  }
+  // WebView usually supplies upright video. Correct only unswapped sensor buffers.
+  function rotation(){
+    const landscape=innerWidth>innerHeight;
+    if((v.videoWidth>v.videoHeight)===landscape)return 0;
+    return landscape?(screen.orientation?.angle===270?1:-1):1;
+  }
+  function size(){
+    return rotation()?[v.videoHeight,v.videoWidth]:[v.videoWidth,v.videoHeight];
+  }
+  function oriented(c,w,h){
+    const turn=rotation();
+    c.save();c.translate(w/2,h/2);c.rotate(turn*Math.PI/2);
+    const a=turn?h:w,b=turn?w:h;
+    c.drawImage(v,-a/2,-b/2,a,b);c.restore();
+  }
+  function advance(){
+    if(!cam||!v.videoWidth||v.readyState<2)return;
+    const [vw,vh]=size(),token=vw+'x'+vh+':'+rotation();
+    if(shape&&shape!==token&&points.length){
+      resetMarks();progress('画面方向改变，请重新点左上角。');
+    }
+    shape=token;
+    const k=300/Math.max(v.videoWidth,v.videoHeight);
+    const w=Math.round(k*vw),h=Math.round(k*vh);
+    if(probe.width!==w||probe.height!==h){probe.width=w;probe.height=h;last=null;}
+    oriented(sample,w,h);
+    const rgba=sample.getImageData(0,0,w,h).data,next=new Uint8Array(w*h);
+    for(let i=0;i<next.length;i++)next[i]=rgba[i*4+1];
+    if(last&&points.length){
+      points=points.map(p=>{
+        const tracked=LiveCorners.follow(last,next,w,h,p);
+        if(!tracked){weak=true;return p;}
+        return tracked;
+      });
+    }
+    last=next;
+  }
+  function paintLive(){
+    if(!cam||kind!=='whole')return;
+    if(points.length)advance();
+    const [vw,vh]=size();
+    if(canvas.width!==vw||canvas.height!==vh){
+      canvas.width=vw;canvas.height=vh;fitFrame();
+    }
+    draw(cursor||(points.length?{x:.5,y:.5}:null));
+    if(weak)$('progress9').textContent='跟踪不稳，请核对标点 · 下一点：'+steps[points.length];
+    loop=requestAnimationFrame(paintLive);
+  }
+  async function lensOptions(stream,button,swap){
+    button.hidden=true;
+    const track=stream.getVideoTracks()[0],range=track.getCapabilities?.().zoom;
+    if(range&&range.min<1&&range.max>=1){
+      const update=()=>button.textContent=track.getSettings().zoom<1?'恢复 1×':'广角 '+Number(range.min.toFixed(2))+'×';
+      update();button.hidden=false;
+      button.onclick=async()=>{
+        try{
+          const before=track.getSettings().zoom??1;
+          await track.applyConstraints({advanced:[{zoom:before<1?1:range.min}]});
+          if((track.getSettings().zoom??1)===before)throw Error();
+          update();
+        }catch{button.textContent='设备未开放广角';}
+      };return;
+    }
+    if(!swap)return;
+    const devices=await navigator.mediaDevices.enumerateDevices().catch(()=>[]);
+    if(cam!==stream||phase!=='live'||points.length)return;
+    const wide=devices.find(d=>d.kind==='videoinput'&&!/front|前置/i.test(d.label)&&/ultra[ -]?wide|超广角|0[.,][56]x/i.test(d.label));
+    if(wide||lens){
+      button.textContent=lens?'恢复主摄':'切换超广角';button.hidden=false;
+      button.onclick=()=>{lens=lens?'':wide.deviceId;open();};
+    }else{button.textContent='设备未开放广角';button.hidden=false;button.onclick=null;}
+  }
+  window.videoLens=stream=>lensOptions(stream,$('videoWide'),false);
+
+  function fitFrame(){
+    const [w,h]=v.hidden?[canvas.width,canvas.height]:size();
+    if(!w||!h)return;
+    const scale=Math.min($('finder').clientWidth/w,$('finder').clientHeight/h);
+    if(!v.hidden){
+      v.style.width=v.videoWidth*scale+'px';v.style.height=v.videoHeight*scale+'px';
+      v.style.transform='translate(-50%,-50%) rotate('+rotation()*90+'deg)';
+    }
+    $('frame10').style.width=w*scale+'px';$('frame10').style.height=h*scale+'px';
+  }
+  new ResizeObserver(fitFrame).observe($('finder'));
+  v.onresize=fitFrame;
   function stopCam(){
+    cancelAnimationFrame(loop);
     serial++;cam?.getTracks().forEach(t=>t.stop());cam=null;v.srcObject=null;
   }
   function stage(step,title,desc){
-    $('home').classList.add('capturing');
+    immersive(false);$('home').classList.add('capturing');
     $('wizard').hidden=false;
     $('stage9').textContent=kind==='cover'?'查书 · 封面识别':'现场采集 · 第 '+step+' 步';
     $('step').textContent=title;$('station').textContent=desc;
@@ -20,7 +117,7 @@
     const b=$('do9');b.hidden=false;b.textContent=title;b.onclick=fn;
   }
   function end(){
-    stopCam();phase='idle';body=frame=null;kind='';points=[];
+    immersive(false);stopCam();phase='idle';body=frame=null;kind='';points=[];
     $('wizard').hidden=true;$('home').classList.remove('capturing');window.captureStation=false;
   }
   window.stopWizard=end;
@@ -53,42 +150,49 @@
     const scale=Math.min(1,1800/Math.max(v.videoWidth,v.videoHeight));
     if(!v.videoWidth||!v.videoHeight)throw Error();
     frame=document.createElement('canvas');
-    canvas.width=frame.width=Math.round(v.videoWidth*scale);
-    canvas.height=frame.height=Math.round(v.videoHeight*scale);
-    frame.getContext('2d').drawImage(v,0,0,frame.width,frame.height);
+    const [vw,vh]=size();
+    canvas.width=frame.width=Math.round(vw*scale);
+    canvas.height=frame.height=Math.round(vh*scale);
+    oriented(frame.getContext('2d'),frame.width,frame.height);
     stopCam();v.hidden=true;canvas.hidden=false;$('aim').hidden=true;
-    ctx.drawImage(frame,0,0);
+    ctx.drawImage(frame,0,0);fitFrame();
   }
   async function open(){
-    stopCam();body=null;points=[];phase='opening';
+    stopCam();body=frame=null;resetMarks();phase='opening';$('turn10').hidden=true;
     const seq=serial,whole=kind==='whole',cover=kind==='cover';
     stage(whole?4:5,cover?'拍摄图书封面':whole?id+' · 锚定书柜四角':layerName(),
-      cover?'拍清书名、卷册、出版社，避免反光。':whole?'对准单柜，让四个角全部入镜。点左上角锁定画面，再顺时针标点。':'把准星对准这层的中心，锚定后保持手机不动。');
+      cover?'拍清书名、卷册、出版社，避免反光。':whole?'对准单柜，让四个角全部入镜。点左上角开始，顺时针标点。':'把准星对准这层的中心，锚定后保持手机不动。');
+    $('name10').textContent=cover?'拍封面':whole?id+' · 四角':layerName();
     progress('正在打开相机…');
     try{
-      const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+      const stream=await navigator.mediaDevices.getUserMedia({video:{...(lens?{deviceId:{exact:lens}}:{facingMode:{ideal:'environment'}}),width:{ideal:1920},height:{ideal:1080}},audio:false});
       if(seq!==serial){stream.getTracks().forEach(t=>t.stop());return;}
       cam=stream;v.srcObject=cam;$('finder').hidden=v.hidden=false;canvas.hidden=true;
       await v.play();if(seq!==serial)return;
+      immersive(true);fitFrame();lensOptions(cam,$('wide10'),true);
       phase='live';$('aim').hidden=cover;$('aim').classList.remove('fixed');
       $('aim').textContent='⊕';progress('避开人脸和借阅信息。');
-      if(whole)progress('第 1 / 4 点 · 轻触书柜左上角，锁定同一帧。');
+      if(whole){
+        progress('1 / 4 · 点左上角，保持整柜在画面内');
+        canvas.hidden=false;paintLive();
+      }
       else if(cover)main('拍摄封面',take);
       else main('准星对准 '+layerName()+' 中心 · 锚定',()=>{
-        phase='locked';$('aim').textContent='⊕';$('aim').classList.add('fixed');
+        $('wide10').hidden=true;phase='locked';$('aim').textContent='⊕';$('aim').classList.add('fixed');
         progress('✓ 已锚定中心 · 请保持手机不动，若已移动请重拍。',true);
         $('again9').hidden=false;main('下一步 · 拍摄单层',take);
       });
     }catch{if(seq===serial)cameraError();}
   }
   function cameraError(){
-    stopCam();phase='error';$('finder').hidden=true;progress('相机不可用，请允许相机权限并关闭其他相机。');main('重试打开相机',open);
+    lens='';immersive(false);stopCam();phase='error';$('finder').hidden=true;progress('相机不可用，请允许相机权限并关闭其他相机。');main('重试打开相机',open);
   }
   function draw(cursor){
-    ctx.drawImage(frame,0,0);
-    const w=canvas.width,h=canvas.height,r=Math.max(5,Math.min(w,h)/95);
-    ctx.lineWidth=r*.45;ctx.strokeStyle='#00ffe4';ctx.fillStyle='#104b43';
-    ctx.shadowColor='#002421';ctx.shadowBlur=r*.5;
+    ctx.shadowBlur=0;ctx.clearRect(0,0,canvas.width,canvas.height);
+    if(frame)ctx.drawImage(frame,0,0);
+    const w=canvas.width,h=canvas.height,r=Math.max(5,Math.min(w,h)/63);
+    ctx.lineWidth=r*.52;ctx.strokeStyle='#00ffe4';ctx.fillStyle='#104b43';
+    ctx.shadowColor='#002421';ctx.shadowBlur=r*.8;
     ctx.setLineDash([r*1.6,r]);ctx.beginPath();
     const path=cursor?[...points,cursor]:points;
     path.forEach((p,i)=>i?ctx.lineTo(p.x*w,p.y*h):ctx.moveTo(p.x*w,p.y*h));
@@ -113,46 +217,62 @@
     return {x:clamp((e.clientX-rect.left)/rect.width),y:clamp((e.clientY-rect.top)/rect.height)};
   }
   let time;
-  v.onclick=e=>{
-    if(kind!=='whole'||phase!=='live')return;
-    const p=point(e);
-    try{snapshot();}catch{cameraError();return;}
-    time=new Date().toISOString();phase='corners';points=[p];cornerStep();
-  };
   function cornerStep(){
-    $('station').textContent='画面已锁定。按左上、右上、右下、左下顺序轻触四角。';
-    draw();$('undo9').hidden=!points.length;$('again9').hidden=false;$('do9').hidden=true;
-    progress('第 '+(points.length+1)+' / 4 点 · 点击'+steps[points.length]+'角。第四点自动闭合。');
+    $('undo9').hidden=!points.length;$('again9').hidden=!points.length;$('do9').hidden=true;
+    $('wide10').hidden=!!points.length;
+    if(!points.length){weak=false;last=null;lensOptions(cam,$('wide10'),true);}
+    progress((points.length+1)+' / 4 · 点击'+steps[points.length]+'角，保持整柜入镜');
   }
-  canvas.onpointermove=e=>{if(phase==='corners')draw(point(e));};
+  canvas.onpointerdown=e=>{
+    if(kind!=='whole'||phase!=='live'||!e.isPrimary)return;
+    canvas.setPointerCapture(e.pointerId);cursor=point(e);
+  };
+  canvas.onpointermove=e=>{
+    if(kind==='whole'&&phase==='live'&&e.isPrimary&&e.buttons)cursor=point(e);
+  };
+  canvas.onpointercancel=()=>{cursor=null;};
   canvas.onpointerup=e=>{
-    if(phase!=='corners')return;
-    points.push(point(e));
-    if(points.length===4&&!valid(points)){points.pop();draw();progress('边线交叉或范围过小。请重选左下角，或撤销后重标。');return;}
-    if(points.length===4){draw();review();}else cornerStep();
+    if(kind!=='whole'||phase!=='live'||!e.isPrimary||!cursor)return;
+    cursor=null;advance();points.push(point(e));
+    if(points.length<4){cornerStep();return;}
+    if(!valid(points)){points.pop();progress('四边交叉或太小，重选左下角或撤销。');return;}
+    try{snapshot();}catch{cameraError();return;}
+    time=new Date().toISOString();draw();review();
   };
   $('again9').onclick=open;
-  $('undo9').onclick=()=>{points.pop();body=null;phase='corners';cornerStep();};
+  $('undo9').onclick=()=>{if(phase==='live'){points.pop();cornerStep();}};
+  $('turn10').onclick=()=>{
+    if(!frame||phase!=='review')return;
+    const next=document.createElement('canvas');
+    next.width=frame.height;next.height=frame.width;
+    const c=next.getContext('2d');c.translate(next.width,0);c.rotate(Math.PI/2);c.drawImage(frame,0,0);
+    frame=next;canvas.width=frame.width;canvas.height=frame.height;
+    points=points.map(LiveCorners.rotate);
+    if(points.length===4)points.unshift(points.pop());
+    draw();fitFrame();review();
+  };
   function take(){
     if(kind==='layer'&&phase!=='locked')return;
     try{snapshot();}catch{cameraError();return;}
     time=new Date().toISOString();points=kind==='cover'?[]:[{x:.5,y:.5}];draw();review();
   }
   function review(){
-    phase='review';$('again9').hidden=false;
+    phase='review';$('again9').hidden=false;$('wide10').hidden=true;$('turn10').hidden=false;
+    $('undo9').hidden=true;
     if(kind==='cover'){progress('检查封面是否清晰。带入对话后，点发送才会提交。');main('用这张封面查书',discuss);return;}
     $('station').textContent='请确认编号正确、画面清楚且不含个人信息。';
-    $('undo9').hidden=kind!=='whole';
+    if(kind==='whole'&&!valid(points)){body=null;$('do9').hidden=true;progress('角点不正确，请重拍。');return;}
     const photo=frame.toDataURL('image/jpeg',.86),overlay=canvas.toDataURL('image/jpeg',.86);
     if(photo.length+overlay.length>6100000||Math.max(photo.length,overlay.length)>3600000){progress('画面太大，请重拍。');$('do9').hidden=true;return;}
     body={shelf:id,slot,station:pos,points:[...points],photo,overlay,capturedAt:time,requestId:crypto.randomUUID(),confirmed:true};
     progress(kind==='whole'?'✓ 四角已闭合 · 请核对单柜编号和四条边。':'✓ 已锚定中心 · 请核对书脊与准星。',true);
+    if(weak)progress('跟踪不稳，请核对四条边。不贴合请重拍。');
     main('确认并上传 '+(kind==='whole'?id+' 整柜':layerName())+' 和锚点',upload);
   }
   function upload(){
     if(!body||uploading)return;
     if(!window.LibraryPortal?.anchorPhoto){progress('请使用新版 APP 上传。');return;}
-    uploading=true;phase='upload';$('do9').hidden=$('again9').hidden=$('prev9').hidden=$('undo9').hidden=$('login9').hidden=true;
+    $('turn10').hidden=true;uploading=true;phase='upload';$('do9').hidden=$('again9').hidden=$('prev9').hidden=$('undo9').hidden=$('login9').hidden=true;
     progress('正在上传原图、标线图和站位…');
     window.LibraryPortal.anchorPhoto(JSON.stringify(body));
   }
@@ -164,7 +284,7 @@
       progress(({401:'请登录管理账号，登录返回后再上传。',403:'权限不足或会话过期，请核对管理员账号。',400:'锚点或拍摄时间无效，请核对时间并重拍。',413:'画面过大，请重拍。'})[r.http]||'未收到完整回执。画面已保留，可以重试。');
       main('重试上传',upload);return;
     }
-    $('station').textContent='本次采集已完成。可继续采集，或查看 AI 分析。';phase='done';$('prev9').hidden=true;$('ask9').hidden=false;
+    immersive(false);$('finder').hidden=true;$('station').textContent='本次采集已完成。可继续采集，或查看 AI 分析。';phase='done';$('prev9').hidden=true;$('ask9').hidden=false;
     progress('✓ '+(kind==='whole'?id:layerName())+' 原图与锚点已保存 · 回执 '+r.anchorId.slice(0,8),true);
     main('选择下一个书柜',()=>{end();resetRoute();if(ready)$('reset').click();window.scrollTo(0,0);});
   };
@@ -190,7 +310,7 @@
     stopCam();if(kind==='layer'&&phase!=='level')layer();else window.chooseCapture();
     return true;
   }
-  $('prev9').onclick=back;
+  $('close10').onclick=$('prev9').onclick=back;
   window.wizardBack=back;
   window.wizardBusy=()=>uploading;
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&['live','locked','opening'].includes(phase))cameraError();});

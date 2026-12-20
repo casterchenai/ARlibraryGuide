@@ -1,4 +1,7 @@
-# 道图书馆 · 统一版 0.9（versionCode 9）
+# 道图书馆 · 统一版 0.10（versionCode 10）
+[安装包](dist/道图书馆-v0.10.apk) · [实景锚定与模型诊断](docs/实景锚定-v0.10.md) · SHA-256 5a8767ddd68862525e80ccfaebd4e23ce580406670c7a696de4b7b4495608155
+
+## 历史：道图书馆 · 统一版 0.9（versionCode 9）
 [安装包](dist/道图书馆-v0.9.apk) · [采集向导](docs/采集向导-v0.9.md) · SHA-256 091bd5641fb61672baa5c02f3f424ff91f27d21a7a801b95256fd8197037f7a2
 
 ## 历史：道图书馆 · 统一版 0.8（versionCode 8）

@@ -147,6 +147,10 @@
     if($('attach').checked&&before!==$('proof').textContent)$('consent').checked=false;
     const overflow=message().length>3000;
     $('outside').hidden=!failedCamera||cameraOn||busy||pending;
+    if(document.body.classList.contains('video10')!==cameraOn){
+      document.body.classList.toggle('video10',cameraOn);
+      window.LibraryPortal?.immersive?.(cameraOn);
+    }
     $('viewfinder').hidden=!cameraOn;
     $('record').classList.toggle('live',live);
     $('record').classList.toggle('primary',!media||cameraOn);
@@ -167,7 +171,7 @@
     $('newChat').hidden=busy||cameraOn||(!turns.length&&!lastId);
     $('send').disabled=overflow||pending||unknown||!enabled||loggedIn!==true||!text('question')||turns.length>=12||
       total+(media?.frames.length||0)>24||turns.some(t=>t.status==='pending');
-    $('send').textContent=loggedIn===false?'请先登录管理员':!enabled?'模型暂未启用':overflow?'超过 3000 字，请缩短问题':pending?'正在连接…':media?'发送 '+media.frames.length+' 张画面和问题':'发送问题';
+    $('send').textContent=loggedIn===false?'请先登录管理员':!enabled?'等待服务器启用模型':overflow?'超过 3000 字，请缩短问题':pending?'正在连接…':media?'发送 '+media.frames.length+' 张画面和问题':'发送问题';
     for(const id of ['discard','importMedia','newChat','login','refreshChat','question','sceneShelf','table','cabinet','consent','onlyText'])$(id).disabled=pending;
     if(turns.length>=12||total+(media?.frames.length||0)>24)note('本次对话已达上限，请减少画面或新建对话。');
   }
@@ -232,7 +236,7 @@
       if(!window.MediaRecorder)throw Error();
       const input=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false});
       if(id!==epoch){input.getTracks().forEach(t=>t.stop());return;}
-      camera=input;$('preview').srcObject=input;mode='ready';render();
+      camera=input;window.videoLens?.(input);$('preview').srcObject=input;mode='ready';render();
       await $('preview').play();if(id!==epoch)return;
       if(mode!=='ready')return;
       $('counter').textContent='取景 · 静音';tip('对准书脊或封面，准备好后开始录制。');
@@ -289,7 +293,12 @@
       if(title)$('history').append(action('查馆藏 · '+title,()=>lookupCode(title)));
     }
     $('history').scrollTop=$('history').scrollHeight;
-    note(!enabled?'管理员尚未启用模型。':turns.some(t=>t.status==='pending')?'正在处理，稍后点刷新对话。':'已连接 · '+turns.length+'/12 轮 · '+total+'/24 张画面');
+    const reasons=(result.ai.reasons||[]).map(k=>({
+      switch:'服务器未启用 LIBRARY_SURVEY_AI_ENABLED=true',
+      configuration:'模型配置不完整，请核对密钥、模型名称与服务地址',
+      endpoint:'模型服务地址无效，需要 HTTPS 且不能带查询参数'
+    })[k]).filter(Boolean);
+    note(!enabled?(reasons.join('；')||'服务器模型未就绪，请核对配置和开关')+'。运维更新后点刷新对话，无需重新登录。':turns.some(t=>t.status==='pending')?'正在处理，稍后点刷新对话。':'已连接 · '+turns.length+'/12 轮 · '+total+'/24 张画面');
     revoke();handleChoice();
   };
   $('send').onclick=()=>{render();if(!$('send').disabled&&confirm('确认发送给 AI？将提交问题、所选画面和相关馆藏依据，按次计费。'))request(true);};

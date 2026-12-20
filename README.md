@@ -1,4 +1,7 @@
-# 道图书馆 · 统一版 0.10（versionCode 10）
+# 道图书馆 · 统一版 0.11（versionCode 11）
+[安装包](dist/道图书馆-v0.11.apk) · [全馆共享台账](docs/共享台账-v0.11.md) · SHA-256 7796872e3f321fbf4b7e487c0e9c20d25eae4b723a2ff1952af14471868a8a58
+
+## 历史：道图书馆 · 统一版 0.10（versionCode 10）
 [安装包](dist/道图书馆-v0.10.apk) · [实景锚定与模型诊断](docs/实景锚定-v0.10.md) · SHA-256 5a8767ddd68862525e80ccfaebd4e23ce580406670c7a696de4b7b4495608155
 
 ## 历史：道图书馆 · 统一版 0.9（versionCode 9）

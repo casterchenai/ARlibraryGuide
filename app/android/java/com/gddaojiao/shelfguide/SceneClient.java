@@ -59,7 +59,18 @@ final class SceneClient {
         if (session == null || !session.matches("[0-9a-f-]{36}") || body == null || body.length()>6291456) throw new IOException();
         if (body.isEmpty()) return call(SCENE+"?session="+session,null,null);
         JSONObject input=new JSONObject(body);
-        if (!session.equals(input.getString("sessionId")) || !input.getBoolean("consentToConfiguredProvider")) throw new IOException();
+        if (!session.equals(input.getString("sessionId"))) throw new IOException();
+        String action=input.getString("action");
+        if ("ledger".equals(action)) {
+            String query=input.getString("query");
+            int offset=input.getInt("offset");
+            if (!query.matches("pending|all|未上架|[0-9]{4,40}|[AB][0-9]{2}(-L[1-6])?") || offset<0 || offset>999999)
+                return new JSONObject().put("http",400);
+            return call(SCENE+"?ledger="+URLEncoder.encode(query,"UTF-8")+"&offset="+offset,null,null);
+        }
+        if ("confirmCopy".equals(action) || "rejectCopy".equals(action)) {
+            if (!input.getBoolean("physicallyChecked")) throw new IOException();
+        } else if (!"send".equals(action) || !input.getBoolean("consentToConfiguredProvider")) throw new IOException();
         byte[] data=body.getBytes(StandardCharsets.UTF_8);
         if (data.length>6291456) return new JSONObject().put("http",413);
         JSONObject access=call(BASE+"/mobile",null,null);

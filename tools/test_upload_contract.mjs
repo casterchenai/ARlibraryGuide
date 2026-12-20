@@ -61,7 +61,7 @@ test('APP owns camera, review, chat and content picker; portal only handles sign
   assert.ok(!portal.includes('RESOURCE_AUDIO_CAPTURE'));
   assert.ok(!portal.includes('addJavascriptInterface'));
   assert.ok(html.includes('data-tab="studio"')); assert.ok(!js.includes('openScene()'));
-  assert.ok(read('../app/android/AndroidManifest.xml').includes('android:versionCode="9"'));
+  assert.ok(read('../app/android/AndroidManifest.xml').includes('android:versionCode="10"'));
 });
 
 test('Code 39 optical decode preserves zeros and matches one catalog copy', async () => {
@@ -161,4 +161,20 @@ test('guided photo uses a fixed first-party endpoint with verified upload respon
   for(const s of ['station:pos','points:[...points]','photo,overlay','r.requestId!==body.requestId','选择下一个书柜','ctx.closePath()'])assert.ok(wizard.includes(s));
   assert.ok(!read('assets/www/index.html').includes('data-tab="collect"'));
   assert.ok(!read('assets/www/studio.js').includes('changePack('));
+});
+
+import live from '../app/assets/www/live-corners.js';
+test('normalized corners rotate with the image and return after four rotations',()=>{
+  let p={x:.25,y:.75};
+  assert.deepEqual(live.rotate(p),{x:.25,y:.25});
+  for(let i=0;i<4;i++)p=live.rotate(p);
+  assert.deepEqual(p,{x:.25,y:.75});
+});
+test('small image movements track locally; uniform and off-frame patches are not reliable',()=>{
+  const a=new Uint8Array(10000),b=new Uint8Array(10000);
+  const point={x:.5,y:.5};
+  assert.equal(live.follow(a,b,100,100,point),null);
+  for(let k=200;k<9500;k++){a[k]=(k*37+k%13*19)%255;b[k+303]=a[k];}
+  assert.deepEqual(live.follow(a,b,100,100,point),{x:.53,y:.53});
+  assert.equal(live.follow(a,b,100,100,{x:0,y:0}),null);
 });

@@ -238,6 +238,16 @@ public class MainActivity extends Activity {
                 },"library-anchor").start();
             });
         }
+        @JavascriptInterface public void immersive(final boolean active) {
+            runOnUiThread(() -> {
+                if (!localPage(webView.getUrl())) return;
+                setRequestedOrientation(active ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR :
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+                getWindow().getDecorView().setSystemUiVisibility(active ?
+                    View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY :
+                    View.SYSTEM_UI_FLAG_VISIBLE);
+            });
+        }
         @JavascriptInterface public void compass(boolean enabled) {
             runOnUiThread(() -> {
                 if (localPage(webView.getUrl())) listen(enabled);

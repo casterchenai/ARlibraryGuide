@@ -106,7 +106,7 @@ function entry(book,r){
 
   }
   if(book){
-    bar.append(action('请 AI 排架',()=>askBook(book.i)));
+    bar.append(action('请 AI 排架',()=>askBook(book.i)),action('核对台账',()=>openLedger(book.i)));
     if(!r||r.kind==='未上架图书')bar.append(action('拟上架',()=>{
       showTab('home');resetRoute();$('home').classList.add('route9');$('stage9').textContent='拟上架';$('proposed').hidden=false;$('stand').hidden=true;
       $('proposedTitle').textContent=book.i+' · '+book.t+'。请选目标柜、层和站位。手选仅为计划，不改台账。';

@@ -61,7 +61,7 @@ test('APP owns camera, review, chat and content picker; portal only handles sign
   assert.ok(!portal.includes('RESOURCE_AUDIO_CAPTURE'));
   assert.ok(!portal.includes('addJavascriptInterface'));
   assert.ok(html.includes('data-tab="studio"')); assert.ok(!js.includes('openScene()'));
-  assert.ok(read('../app/android/AndroidManifest.xml').includes('android:versionCode="10"'));
+  assert.ok(read('../app/android/AndroidManifest.xml').includes('android:versionCode="11"'));
 });
 
 test('Code 39 optical decode preserves zeros and matches one catalog copy', async () => {
@@ -177,4 +177,11 @@ test('small image movements track locally; uniform and off-frame patches are not
   for(let k=200;k<9500;k++){a[k]=(k*37+k%13*19)%255;b[k+303]=a[k];}
   assert.deepEqual(live.follow(a,b,100,100,point),{x:.53,y:.53});
   assert.equal(live.follow(a,b,100,100,{x:0,y:0}),null);
+});
+
+test('shared shelf evidence only with media and explicit cabinet layer; separate physical confirmation',()=>{
+  const src=readFileSync(new URL('../app/assets/www/studio.js',import.meta.url),'utf8');
+  assert.ok(src.includes("shareLevel:media&&scene==='cabinet'&&text('shareLevel')"));
+  assert.ok(src.includes("new Option('仅私聊，不更新照片','')"));
+  assert.ok(src.includes('physicallyChecked:true')&&src.includes('baseRevision:d.revision'));
 });

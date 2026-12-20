@@ -94,7 +94,7 @@
   }
   const measurements=['gapWidth','gapHeight','bookWidth','bookTall'];
   function clearDraft(){
-    $('recommend').checked=true;media=null;strip();filming=false;mode='text';$('question').value='';$('attach').checked=true;
+    $('shareTable').checked=false;$('shareLevel').value='';$('recommend').checked=true;media=null;strip();filming=false;mode='text';$('question').value='';$('attach').checked=true;
     for(const k of measurements)$(k).value='';
   }
   function preview(){
@@ -163,6 +163,10 @@
     $('record').disabled=busy||pending;
     $('compose').hidden=!compose||busy||cameraOn;
     $('sceneChoice').hidden=busy||cameraOn;
+    $('shareBox').hidden=busy||cameraOn||scene!=='cabinet';
+    $('shareTableBox').hidden=busy||cameraOn||scene!=='table'||!media;
+    $('shareTable').disabled=$('shareLevel').disabled=pending;
+    for(const id of ['ledgerAll','ledgerPending','ledgerSearch'])$(id).disabled=pending;
     $('importMedia').hidden=$('onlyText').hidden=cameraOn||busy;
     $('onlyText').hidden=compose||cameraOn||busy;
     $('discard').hidden=!media&&!busy&&!cameraOn;
@@ -244,24 +248,108 @@
   };
   $('discard').onclick=()=>{
     if(mode!=='text'){cancel();return;}
-    media=null;strip();revoke();tip('画面已移除，可继续文字讨论。');
+    $('shareTable').checked=false;levelOptions();media=null;strip();revoke();tip('画面已移除，可继续文字讨论。');
   };
   $('importMedia').onclick=()=>$('mediaFile').click();
   $('outside').onclick=()=>$('nativeFile').click();
   $('nativeFile').onchange=$('mediaFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)process(file);};
   $('onlyText').onclick=()=>switchMode(false);
   function choose(value){
-    scene=value;$('sceneShelf').hidden=value!=='cabinet';
+    scene=value;$('shareTable').checked=false;levelOptions();$('sceneShelf').hidden=value!=='cabinet';
     for(const k of ['table','cabinet'])$(k).setAttribute('aria-pressed',String(k===scene));
     revoke();
   }
   $('table').onclick=()=>choose('table');
   $('cabinet').onclick=()=>{$('sceneShelf').value=focusId;choose('cabinet');};
-  $('sceneShelf').onchange=revoke;$('question').oninput=revoke;$('consent').onchange=render;
+  $('sceneShelf').onchange=()=>{levelOptions();revoke();};$('shareLevel').onchange=revoke;$('question').oninput=revoke;$('consent').onchange=render;
+  let ledgerTask=null,ledgerQuery='pending',ledgerOffset=0;
+  const ledgerNote=s=>$('ledgerStatus').textContent=s;
+  function ledger(data){
+    if(pending||!window.LibraryPortal?.scene)return;
+    pending=true;ledgerTask=data.action;render();ledgerNote('读取共享台账…');
+    window.LibraryPortal.scene(session,JSON.stringify({...data,sessionId:session}));
+  }
+  function lookup(query,offset=0){
+    if(pending)return;
+    if(!/^(?:pending|all|未上架|\d{4,40}|(?:A(?:0[1-9]|[1-3]\d|40)(?:-L[1-6])?|B(?:0[1-9]|1\d|2[0-7])(?:-L[1-5])?))$/.test(query)){
+      ledgerNote('请输入馆藏条码、柜号或柜层，例如 A01-L3');return;
+    }
+    ledgerQuery=query;ledgerOffset=offset;$('ledgerRows').replaceChildren();
+    ledger({action:'ledger',query,offset});
+  }
+  function ledgerResult(result){
+    ledgerTask=null;render();
+    if(result.decision){lookup(ledgerQuery,ledgerOffset);return;}
+    if(!result.ledger){
+      if([401,403].includes(result.http)){loggedIn=false;$('history').replaceChildren();$('ledgerRows').replaceChildren();render();}
+      ledgerNote(({401:'请先登录管理员。',403:'请核对权限或重新登录。',409:'台账已变化，请查询后重新核对。'})[result.http]||'操作未确认，请重新查询。');return;
+    }
+    const d=result.ledger;
+    ledgerNote('书目 '+d.catalogCount+' · 新台账已核 '+d.known+' · 本次匹配 '+d.total+' · 版本 '+d.revision);
+    const list=$('ledgerRows');list.replaceChildren();
+    for(const row of d.rows){
+      const card=el('div','','ledgerRow');
+      card.append(el('b',row.title||'题名待核'),el('p',row.barcode+' · '+(row.verifiedShelf?'已核 '+row.verifiedShelf:'新台账未核')+(row.conflict?' · 位置冲突':'')));
+      const legacy=visibleRows().filter(v=>v.barcode===row.barcode&&v.kind!=='书架层照');
+      const mismatch=legacy.some(v=>v.status!=='approved'||(v.kind==='未上架图书'?'未上架':v.location)!==row.verifiedShelf);
+      if(legacy.length)card.append(el('p','旧架位记录：'+legacy.map(v=>v.kind==='未上架图书'?'未上架':v.location).join('、')+(mismatch?' · 请核查':'')));
+      if(row.verifiedShelf&&row.verifiedShelf!=='未上架'&&!row.conflict&&!mismatch){
+        card.append(action('在地图查看已核位置',()=>{
+          const [id,l]=row.verifiedShelf.split('-L');showTab('home');selectShelf(id,+l);
+          $('home').classList.add('route9');$('stage9').textContent='共享台账 · 已核位置';$('step').textContent=row.verifiedShelf;
+          $('station').textContent=row.barcode+' · '+row.title+'。请核对架签后找书。';
+          $('stand').hidden=true;$('aiCard').hidden=false;$('aiReason').textContent='人工核对时间 '+row.verifiedAt;
+          $('goAI').textContent='按确认位置找书';$('goAI').onclick=()=>{$('aiCard').hidden=true;startRoute(null);};
+          $('backAI').onclick=()=>{resetRoute();showTab('studio');};
+        }));
+      }
+      function decide(place,yes){
+        if(pending)return;
+        const tip=yes?'我已在现场逐册核对条码与位置。确认正式架位为 '+place+'？':'确定排除待核线索 '+place+'？';
+        if(confirm(row.barcode+' '+row.title+'\n'+tip+'\n将更新共享台账，不改 SQL。')){
+          ledger({action:yes?'confirmCopy':'rejectCopy',barcode:row.barcode,place,baseRevision:d.revision,physicallyChecked:true});
+        }
+      }
+      for(const obs of row.pending){
+        const line=el('div','','row');
+        line.append(action('核实 '+obs.place,()=>decide(obs.place,true)),action('排除',()=>decide(obs.place,false)));
+        card.append(el('p','待核 · '+obs.at.slice(0,10)),line);
+      }
+      if(ledgerQuery===row.barcode){
+        card.append(action('现场核对并登记位置',()=>{
+          const place=prompt('输入已核实的柜层（如 A01-L3）或“未上架”','')?.trim().toUpperCase();
+          if(!place)return;
+          if(place!=='未上架'&&!/^(?:A(?:0[1-9]|[1-3]\d|40)-L[1-6]|B(?:0[1-9]|1\d|2[0-7])-L[1-5])$/.test(place)){
+            ledgerNote('柜层无效，请用 A01-L3 这样的格式。');return;
+          }
+          decide(place,true);
+        }));
+      }else card.append(action('查看单册',()=>{$('ledgerQuery').value=row.barcode;lookup(row.barcode);}));
+      list.append(card);
+    }
+    if(d.offset)list.append(action('上一页',()=>lookup(ledgerQuery,Math.max(0,d.offset-50))));
+    if(d.total>d.offset+50)list.append(action('下一页',()=>lookup(ledgerQuery,d.offset+50)));
+  }
+  $('ledgerSearch').onclick=()=>lookup(text('ledgerQuery').toUpperCase()||'all');
+  $('ledgerPending').onclick=()=>lookup('pending');
+  $('ledgerAll').onclick=()=>lookup('all');
+  let queuedCode='';
+  window.openLedger=code=>{
+    if(pending)return;
+    showTab('studio');$('ledgerBox').open=true;$('ledgerQuery').value=code;
+    $('ledgerBox').scrollIntoView();if(!pending)lookup(code);else queuedCode=code;
+  };
+  function levelOptions(){
+    const s=shelfAt(text('sceneShelf'));
+    $('shareLevel').replaceChildren(new Option('仅私聊，不更新照片',''));
+    if(s)for(let i=1;i<=s.levels;i++)$('shareLevel').add(new Option(s.id+' 第 '+i+' 层 · 共享现状',String(i)));
+  }
   function request(send){
     if(pending||!window.LibraryPortal?.scene){note('请在道图书馆 APP 中打开。');return;}
     const data=send?{action:'send',sessionId:session,requestId:uuid(),baseTurn:turns.length,scene:media?scene:'general',
-      shelfId:media&&scene==='cabinet'?text('sceneShelf'):null,message:message(),media:media||undefined,consentToConfiguredProvider:true}:null;
+      shelfId:media&&scene==='cabinet'?text('sceneShelf'):null,useLibraryEvidence:true,
+      shareUnplaced:media&&scene==='table'&&$('shareTable').checked?true:undefined,
+      shareLevel:media&&scene==='cabinet'&&text('shareLevel')?Number(text('shareLevel')):undefined,message:message(),media:media||undefined,consentToConfiguredProvider:true}:null;
     if(send){
       lastId=data.requestId;unknown=true;$('resultMap').hidden=true;
       planRequest=$('recommend').checked?{id:lastId,list:propose().list,thick:Number(text('bookWidth')),tall:Number(text('bookTall'))}:null;
@@ -272,8 +360,10 @@
   }
   window.sceneResult=result=>{
     pending=false;
+    if(ledgerTask){ledgerResult(result);return;}
     if(!Array.isArray(result.turns)||result.sessionId!==session){
-      if([401,403].includes(result.http)){loggedIn=false;$('history').replaceChildren();turns=[];total=0;}
+      queuedCode='';
+      if([401,403].includes(result.http)){loggedIn=false;$('ledgerRows').replaceChildren();$('history').replaceChildren();turns=[];total=0;}
       if([400,401,403,404,413].includes(result.http)){unknown=false;lastId=null;}
       note(({400:'内容格式有误，请核对问题和画面。',401:'请先登录，画面保留在本机。',403:'请核对系统管理员或学院管理员权限，或重新登录。',404:'服务尚未更新，请稍后再试。',409:'对话已更新，请刷新核对。',503:'服务暂不可用，请刷新对话核对，避免重复计费。',413:'画面太大，请减少帧数。'})[result.http]||'结果未确认，请刷新对话核对，不会自动重发。');
       revoke();return;
@@ -289,6 +379,7 @@
     $('history').replaceChildren();
     for(const t of turns){
       $('history').append(el('div',t.message.split('【本机参考资料')[0].trim(),'mine'),el('div',t.answer));
+      if(t.evidenceNote)$('history').append(el('p',t.evidenceNote,'evidence11'));
       const title=/《([^》]{2,80})》/.exec(t.answer)?.[1];
       if(title)$('history').append(action('查馆藏 · '+title,()=>lookupCode(title)));
     }
@@ -299,9 +390,14 @@
       endpoint:'模型服务地址无效，需要 HTTPS 且不能带查询参数'
     })[k]).filter(Boolean);
     note(!enabled?(reasons.join('；')||'服务器模型未就绪，请核对配置和开关')+'。运维更新后点刷新对话，无需重新登录。':turns.some(t=>t.status==='pending')?'正在处理，稍后点刷新对话。':'已连接 · '+turns.length+'/12 轮 · '+total+'/24 张画面');
-    revoke();handleChoice();
+    revoke();handleChoice();if(queuedCode){const q=queuedCode;queuedCode='';lookup(q);}
   };
-  $('send').onclick=()=>{render();if(!$('send').disabled&&confirm('确认发送给 AI？将提交问题、所选画面和相关馆藏依据，按次计费。'))request(true);};
+  $('send').onclick=()=>{
+    render();
+    const scope=media&&scene==='cabinet'&&text('shareLevel')?
+      '确认这是 '+text('sceneShelf')+' 第 '+text('shareLevel')+' 层的最新现状。共享照片或视频参考帧，识别线索进入馆内台账。':media&&scene==='table'&&$('shareTable').checked?'仅共享未上架的待核条码和题名，不共享桌面原图。':'本次画面只用于本人对话，不更新共享参考图。';
+    if(!$('send').disabled&&confirm('确认发送给 AI？'+scope+'将按需调取柜层旧照、馆藏和台账，按次计费。'))request(true);
+  };
   $('login').onclick=()=>{revoke();window.LibraryPortal.login();};
   $('refreshChat').onclick=window.checkLogin=()=>request(false);
   function switchChat(id){
@@ -329,7 +425,7 @@
   };
   window.enterStudio=()=>{
     render();
-    if(!pending&&window.LibraryPortal?.scene){loggedIn=null;request(false);}
+    if(!pending&&window.LibraryPortal?.scene){$('ledgerRows').replaceChildren();ledgerNote('');loggedIn=null;request(false);}
   };
   window.leaveStudio=()=>{if(['opening','live','ready','sampling'].includes(mode))cancel();$('consent').checked=false;};
   window.backInApp=()=>{

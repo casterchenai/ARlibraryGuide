@@ -72,21 +72,32 @@
         try{
           const before=track.getSettings().zoom??1;
           await track.applyConstraints({advanced:[{zoom:before<1?1:range.min}]});
+          if((track.getSettings().zoom??1)===before)await track.applyConstraints({zoom:{exact:before<1?1:range.min}});
           if((track.getSettings().zoom??1)===before)throw Error();
           update();
-        }catch{button.textContent='设备未开放广角';}
+        }catch{fallback();}
       };return;
     }
-    if(!swap)return;
     const devices=await navigator.mediaDevices.enumerateDevices().catch(()=>[]);
-    if(cam!==stream||phase!=='live'||points.length)return;
-    const wide=devices.find(d=>d.kind==='videoinput'&&!/front|前置/i.test(d.label)&&/ultra[ -]?wide|超广角|0[.,][56]x/i.test(d.label));
-    if(wide||lens){
-      button.textContent=lens?'恢复主摄':'切换超广角';button.hidden=false;
-      button.onclick=()=>{lens=lens?'':wide.deviceId;open();};
-    }else{button.textContent='设备未开放广角';button.hidden=false;button.onclick=null;}
+    if(track.readyState==='ended'||(swap===true&&(cam!==stream||phase!=='live'||points.length)))return;
+    const id=track.getSettings().deviceId;
+    const list=devices.filter(d=>d.kind==='videoinput'&&d.deviceId&&!/front|user|前置/i.test(d.label)
+      &&/back|rear|environment|后置|wide|广角|0[.,][56]x/i.test(d.label));
+    const wide=d=>/ultra[ -]?wide|超广角|0[.,][56]x/i.test(d.label);
+    list.sort((a,b)=>Number(wide(b))-Number(wide(a)));
+    const index=list.findIndex(d=>d.deviceId===id);
+    const next=list[(index+1)%list.length];
+    button.hidden=false;
+    if(next&&next.deviceId!==id&&(id||wide(next))&&list.length>0){
+      button.textContent=wide(next)?'切换超广角':'试后摄 '+((index+1)%list.length+1)+' / '+list.length;
+      button.onclick=()=>{if(swap===true){lens=next.deviceId;open();}else swap(next.deviceId);};
+    }else fallback();
+    function fallback(){
+      button.textContent='广角帮助';button.hidden=false;
+      button.onclick=()=>alert('当前相机接口没有可切换的广角。请用手机自带相机选广角拍摄，再到问排架 → ＋ → 相册导入。实时四角锚定请后退取景，不能用旧图代替。');
+    }
   }
-  window.videoLens=stream=>lensOptions(stream,$('videoWide'),false);
+  window.videoLens=(stream,swap)=>lensOptions(stream,$('videoWide'),swap);
 
   function fitFrame(){
     const [w,h]=v.hidden?[canvas.width,canvas.height]:size();

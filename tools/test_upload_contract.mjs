@@ -61,7 +61,7 @@ test('APP owns camera, review, chat and content picker; portal only handles sign
   assert.ok(!portal.includes('RESOURCE_AUDIO_CAPTURE'));
   assert.ok(!portal.includes('addJavascriptInterface'));
   assert.ok(html.includes('data-tab="studio"')); assert.ok(!js.includes('openScene()'));
-  assert.ok(read('../app/android/AndroidManifest.xml').includes('android:versionCode="11"'));
+  assert.ok(read('../app/android/AndroidManifest.xml').includes('android:versionCode="12"'));
 });
 
 test('Code 39 optical decode preserves zeros and matches one catalog copy', async () => {
@@ -184,4 +184,13 @@ test('shared shelf evidence only with media and explicit cabinet layer; separate
   assert.ok(src.includes("shareLevel:media&&scene==='cabinet'&&text('shareLevel')"));
   assert.ok(src.includes("new Option('仅私聊，不更新照片','')"));
   assert.ok(src.includes('physicallyChecked:true')&&src.includes('baseRevision:d.revision'));
+});
+
+test('chat composer and rear camera selection',()=>{
+ const read=file=>readFileSync(new URL(file,import.meta.url),'utf8');
+ const html=read('../app/assets/www/index.html'),js=read('../app/assets/www/studio.js');
+ for(const id of ['plus12','old12','isbn12','copy12','snap12','video12','cover12','place12','album12']){
+   assert.ok(html.includes('id="'+id+'"')&&js.includes(id));
+ }
+ assert.ok(js.includes('doneLayers.has')&&js.includes('window.chatScan12'));
 });

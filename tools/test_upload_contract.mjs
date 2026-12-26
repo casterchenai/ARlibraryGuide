@@ -49,7 +49,7 @@ test('APP owns camera, review, chat and content picker; portal only handles sign
   const client=read('../app/android/java/com/gddaojiao/shelfguide/SceneClient.java');
   assert.ok(main.includes('@JavascriptInterface public void scene('));
   assert.ok(studio.includes('new MediaRecorder(')&&studio.includes('sampleSceneFile('));
-  assert.ok(studio.includes('audio:false')&&studio.includes("!$('send').disabled&&confirm('确认发送给 AI？")&&studio.includes("按次计费。'))request(true)"));
+  assert.ok(read('../app/assets/www/wizard.js').includes('audio:false')&&studio.includes("if($('send').disabled)return")&&studio.includes("(media||!chatConsent)&&!confirm(")&&studio.includes("按次计费。"));
   assert.ok(client.includes('setInstanceFollowRedirects(false)')&&client.includes('x-policy-csrf'));
   assert.ok(client.includes('https://gddaoist.org.cn/api/library/shelf-planning'));
   assert.ok(main.includes('Intent.ACTION_OPEN_DOCUMENT')&&main.includes('"content".equals(uri.getScheme())'));
@@ -61,7 +61,7 @@ test('APP owns camera, review, chat and content picker; portal only handles sign
   assert.ok(!portal.includes('RESOURCE_AUDIO_CAPTURE'));
   assert.ok(!portal.includes('addJavascriptInterface'));
   assert.ok(html.includes('data-tab="studio"')); assert.ok(!js.includes('openScene()'));
-  assert.ok(read('../app/android/AndroidManifest.xml').includes('android:versionCode="12"'));
+  assert.ok(read('../app/android/AndroidManifest.xml').includes('android:versionCode="13"'));
 });
 
 test('Code 39 optical decode preserves zeros and matches one catalog copy', async () => {
@@ -193,4 +193,22 @@ test('chat composer and rear camera selection',()=>{
    assert.ok(html.includes('id="'+id+'"')&&js.includes(id));
  }
  assert.ok(js.includes('doneLayers.has')&&js.includes('window.chatScan12'));
+});
+
+test('v0.13 camera and draft actions have unique element ids',()=>{
+ const html=readFileSync(new URL('../app/assets/www/index.html',import.meta.url),'utf8');
+ const ids=[...html.matchAll(/\sid="([^"]+)"/g)].map(match=>match[1]);
+ for(const id of ['discard','discardDraft','system9','ready13','native9','preview','nativePhoto'])assert.equal(ids.filter(x=>x===id).length,1,id);
+ assert.deepEqual(ids.filter((id,i)=>ids.indexOf(id)!==i),[]);
+});
+
+test('portrait sensor frames rotate once, preserving both axes and imported landscape photos',()=>{
+ const src=readFileSync(new URL('../app/assets/www/sample.js',import.meta.url),'utf8');
+ let angle,box;
+ const canvas={getContext:()=>({translate(){},rotate(a){angle=a},drawImage(_v,...args){box=args}}),toDataURL:()=> 'data:image/jpeg;base64,test'};
+ const context={document:{createElement:()=>canvas}};vm.runInNewContext(src,context);
+ context.jpeg({},1280,720,1);
+ assert.deepEqual([angle,canvas.width,canvas.height,...box],[Math.PI/2,720,1280,-640,-360,1280,720]);
+ context.jpeg({},1280,720);
+ assert.deepEqual([angle,canvas.width,canvas.height,...box],[0,1280,720,-640,-360,1280,720]);
 });

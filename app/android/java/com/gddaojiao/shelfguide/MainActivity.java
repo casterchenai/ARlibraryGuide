@@ -30,6 +30,12 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private Uri cameraOutput;
+    private java.io.File shot;
+    private void releaseCameraGrant() {
+        if (cameraOutput!=null) revokeUriPermission(cameraOutput, Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        cameraOutput=null;
+    }
     private static final String LOCAL = "https://appassets.androidplatform.net/";
     private String exportData;
     private void exportDone(boolean ok) {
@@ -82,6 +88,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
+        java.io.File[] previous=getCacheDir().listFiles();
+        if(previous!=null) for(java.io.File f:previous) if(f.getName().matches("shot-[a-f0-9-]{36}\\.jpg") && System.currentTimeMillis()-f.lastModified()>3600000L) f.delete();
         getWindow().setStatusBarColor(Color.rgb(23, 53, 43));
         getWindow().setNavigationBarColor(Color.rgb(23, 53, 43));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -134,12 +142,26 @@ public class MainActivity extends Activity {
                         pick.setType("application/json");
                     }
                 }
-                if (params.isCaptureEnabled() && checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)
-                    pick=new Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE)
-                        .putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT,20)
-                        .putExtra(android.provider.MediaStore.EXTRA_SIZE_LIMIT,40L*1024*1024);
-                try { startActivityForResult(pick,2003); }
-                catch(Exception e) { chooser=null; callback.onReceiveValue(null); Toast.makeText(MainActivity.this,"无法打开系统相机或相册",Toast.LENGTH_LONG).show(); }
+                try {
+                    if (params.isCaptureEnabled() && checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) {
+                        boolean photo=false;
+                        for (String type:params.getAcceptTypes()) if (type.startsWith("image/")) photo=true;
+                        if (photo) {
+                            if(shot!=null) shot.delete();
+                            shot=new java.io.File(getCacheDir(),"shot-"+java.util.UUID.randomUUID()+".jpg");
+                            if(!shot.createNewFile()) throw new java.io.IOException();
+                            cameraOutput=new Uri.Builder().scheme("content").authority(CaptureProvider.AUTH).appendPath(shot.getName()).build();
+                            pick=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                                .putExtra(android.provider.MediaStore.EXTRA_OUTPUT,cameraOutput)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                            pick.setClipData(android.content.ClipData.newRawUri("photo",cameraOutput));
+                        } else pick=new Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE)
+                            .putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT,300)
+                            .putExtra(android.provider.MediaStore.EXTRA_SIZE_LIMIT,96L*1024*1024);
+                    }
+                    startActivityForResult(pick,2003);
+                }
+                catch(Exception e) { releaseCameraGrant(); chooser=null; callback.onReceiveValue(null); Toast.makeText(MainActivity.this,"无法打开系统相机或相册",Toast.LENGTH_LONG).show(); }
                 return true;
             }
             @Override
@@ -307,6 +329,11 @@ public class MainActivity extends Activity {
         if (code==2005) webView.evaluateJavascript("window.walkFinished("+result+")",null);
         if (code==2003 && chooser!=null) {
             Uri uri=result==RESULT_OK && intent!=null ? intent.getData() : null;
+            if(cameraOutput!=null){
+                uri=result==RESULT_OK && shot!=null && shot.length()>0 ? cameraOutput : null;
+                releaseCameraGrant();
+                if(uri==null && result==RESULT_OK) Toast.makeText(this,"未收到完整照片，请使用手机相机拍摄后从相册导入",Toast.LENGTH_LONG).show();
+            }
             chooser.onReceiveValue(uri!=null && "content".equals(uri.getScheme()) ? new Uri[]{uri} : null);
             chooser=null;
         }
@@ -345,6 +372,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        releaseCameraGrant();
+        if(shot!=null)shot.delete();
 
         if (webView != null) {
             webView.loadUrl("about:blank");

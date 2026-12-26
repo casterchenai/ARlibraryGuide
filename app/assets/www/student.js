@@ -20,7 +20,7 @@ function update(){
   $('export').disabled=busy||!rows.length;
   $('undo').disabled=busy||!rows.length||!!rows[rows.length-1].status;
   $('clear').disabled=!exported||busy||!rows.length;
-  $('discard').hidden=$('photo').hidden=!picture;
+  $('discardDraft').hidden=$('photo').hidden=!picture;
 }
 function levels(){
   $('level').length=0;const shelf=shelves[$('shelf').selectedIndex];
@@ -106,7 +106,7 @@ $('shoot').onclick=()=>{
   if(!video.videoWidth)return;
   const canvas=frame();for(const q of [0.83,0.65,0.45,0.3]){picture=canvas.toDataURL('image/jpeg',q);if(picture.length<=850000)break;};$('photo').src=picture;stop();update();say('照片已拍，请核对位置后保存');
 };
-$('discard').onclick=()=>{picture='';update();};
+$('discardDraft').onclick=()=>{picture='';update();};
 $('save').onclick=()=>{
   const layer=$('kind').selectedIndex===2,box=$('kind').selectedIndex===1;
   const row={id:Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join(""),team:text('team')||'志愿者',kind:text('kind'),location:box?text('box'):text('shelf')+'-'+text('level'),barcode:layer?'':text('barcode'),title:layer?'':text('title'),volume:layer?'':text('volume'),pages:layer?'':text('pages'),note:text('note'),photo:picture,at:new Date().toISOString()};

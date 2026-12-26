@@ -17,6 +17,27 @@
   }
   historyList();
   $('sizes9').append($('bookWidth').parentElement);
+  const tools=$('options13');
+  tools.append($('deskTools'),$('ledgerBox'),$('thin9'),$('sceneChoice'),$('shareTableBox'),$('shareBox'),$('sources'),$('refreshChat'),$('notice9'));
+  $('more13').onclick=()=>tools.showModal();$('done13').onclick=()=>tools.close();
+  $('question').onkeydown=e=>{
+    if(e.key==='Enter'&&!e.isComposing&&!e.shiftKey&&e.keyCode!==229){e.preventDefault();$('send').click();}
+  };
+  for(const [id,picker] of [['wide13','nativePhoto'],['sysVideo13','nativeFile']])$(id).onclick=()=>{
+    if(media&&!confirm('替换待发送的画面？'))return;
+    $('menu12').close();$(picker).click();
+  };
+  $('system13').onclick=()=>{if(mode==='ready'){cancel();$(still12?'nativePhoto':'nativeFile').click();}};
+  let stopReason='';
+  function attachment(){
+    const box=$('ready13');box.replaceChildren();box.hidden=true;
+    if(mode==='sampling'){box.hidden=false;box.textContent='正在提取画面，请稍候…';return;}
+    if(!media||['opening','ready','live'].includes(mode))return;
+    box.hidden=false;
+    const what=media.kind==='photo'?'照片':Math.round(media.duration)+'秒 · '+media.frames.length+' 帧';
+    const scope=$('shareTable').checked?'共享线索':$('shareLevel').value?'共享层照':'私聊';
+    box.append(document.createTextNode(what+' · 本轮待发送 · '+scope+' '),action('移除',()=>{if(!pending&&!unknown)$('discard').click();}));
+  }
   let measured=[],planRequest=null;
   try{measured=JSON.parse(read('measured-v1')||'[]').filter(m=>m&&m.date===Placement.day());}catch{}
   const slotKey=()=>focusId+'-L'+floorNo+$('bay').value;
@@ -90,7 +111,7 @@
     const open=()=>valid()?showChoice(m,turn.answer):note('空位已变化，请重新核对。');
     $('resultMap').hidden=false;$('resultMap').textContent=(m.survey?'查看核查点 ':'查看试排 ')+m.id+'-L'+m.level;
     $('resultMap').onclick=open;
-    if(tab==='studio'&&!document.hidden&&!media&&!text('question')&&!turn.message.includes('封面的《书名》'))open();
+    // Stay in the thread until the operator explicitly opens the map.
   }
   const measurements=['gapWidth','gapHeight','bookWidth','bookTall'];
   function clearDraft(){
@@ -135,7 +156,7 @@
   function render(){
     const live=mode==='live',busy=mode==='sampling'||mode==='opening',cameraOn=live||mode==='ready';
     const compose=true;
-    $('plus12').disabled=pending||unknown;
+    $('plus12').disabled=pending||unknown||busy;attachment();$('system13').hidden=live;$('more13').disabled=busy||cameraOn;
     $('welcome12').hidden=!!(turns.length||media||cameraOn||busy||text('question'));
     $('videoWide').disabled=live;
     $('question').style.height='auto';
@@ -160,14 +181,14 @@
     $('viewfinder').hidden=!cameraOn;
     $('record').classList.toggle('live',live);
     $('record').classList.toggle('primary',!media||cameraOn);
-    $('history').hidden=cameraOn||busy;
+    $('history').hidden=cameraOn;
     $('record').hidden=busy;
     $('login').hidden=cameraOn||busy||loggedIn!==false;
     if(loggedIn===false)$('send').hidden=true;else $('send').hidden=false;
     $('refreshChat').hidden=cameraOn||busy||(!lastId&&!read('discussion-v1'));
     $('record').textContent=live?'结束录制':mode==='ready'?(still12?'拍下照片':'开始录制'):media?'重新拍摄':'打开相机';
     $('record').disabled=busy||pending;
-    $('compose').hidden=!compose||busy||cameraOn;
+    $('compose').hidden=!compose||cameraOn;
     $('sceneChoice').hidden=busy||cameraOn;
     $('shareBox').hidden=busy||cameraOn||scene!=='cabinet';
     $('shareTableBox').hidden=busy||cameraOn||scene!=='table'||!media;
@@ -176,10 +197,10 @@
     $('importMedia').hidden=$('onlyText').hidden=cameraOn||busy;
     $('onlyText').hidden=compose||cameraOn||busy;
     $('discard').hidden=!media&&!busy&&!cameraOn;
-    $('discard').textContent=busy||cameraOn?'取消拍摄':'移除画面';
+    $('discard').textContent=live?'结束并保留':busy||cameraOn?'返回':'移除画面';$('discard').hidden=live||$('discard').hidden;
     $('film').hidden=busy||cameraOn;
     $('newChat').hidden=busy||cameraOn||(!turns.length&&!lastId);
-    $('send').disabled=overflow||pending||unknown||!enabled||loggedIn!==true||!text('question')||turns.length>=12||
+    $('send').disabled=busy||cameraOn||overflow||pending||unknown||!enabled||loggedIn!==true||!text('question')||turns.length>=12||
       total+(media?.frames.length||0)>24||turns.some(t=>t.status==='pending');
     $('send').textContent=loggedIn===false?'请先登录管理员':!enabled?'等待服务器启用模型':overflow?'超过 3000 字，请缩短问题':pending?'正在连接…':media?'发送 · '+media.frames.length:'发送';
     for(const id of ['discard','importMedia','newChat','login','refreshChat','question','sceneShelf','table','cabinet','consent','onlyText'])$(id).disabled=pending;
@@ -205,15 +226,28 @@
       b.disabled=!removable;b.prepend(image);$('film').append(b);
     });
   }
-  async function process(file,duration){
-    const id=++epoch;task=new AbortController();mode='sampling';revoke();tip('正在本机提取画面，不上传原文件…');
+  // Some WebViews report a landscape sensor buffer in portrait. Keep the full field of view.
+  const livePreview=$('preview');
+  let captureTurn=0;
+  function fitPreview(){
+    const v=livePreview,box=$('viewfinder');
+    const w=box.clientWidth,h=box.clientHeight;
+    if(!v.videoWidth||!w||!h)return;
+    const turn=mode==='live'?captureTurn:(v.videoWidth>v.videoHeight)===(w>h)?0:w<h?1:screen.orientation?.angle===270?1:-1;
+    captureTurn=turn;
+    Object.assign(v.style,{width:(turn?h:w)+'px',height:(turn?w:h)+'px',top:'50%',left:'50%',transform:`translate(-50%,-50%) rotate(${turn*90}deg)`});
+  }
+  livePreview.addEventListener('resize',fitPreview);
+  window.addEventListener('resize',fitPreview);
+  async function process(file,duration,turn=0){
+    const id=++epoch;task=new AbortController();mode='sampling';revoke();note('');tip('正在本机提取画面，不上传原文件…');
     try{
-      const result=await sampleSceneFile(file,task.signal,duration);
+      const result=await sampleSceneFile(file,task.signal,duration,turn);
       if(id!==epoch)return;
       media=result;failedCamera=false;mode='text';strip();
       if(!text('question'))$('question').value=scene==='table'?'请辨认桌面书本和卷次，哪些要放在一起？缺什么信息？':'请检查书柜中套书是否分散，先列出需核对的地方。';
-      tip('检查下方画面，去掉模糊或含个人信息的帧，再提问。');
-    }catch(e){if(id!==epoch)return;mode=media?'text':'idle';tip(e.message+'。可从相册选择其他视频。');}
+      note(stopReason||'');stopReason='';tip('');
+    }catch(e){if(id!==epoch)return;mode=media?'text':'idle';note(e.message+(media?'。已保留原附件。':'。未生成附件，请重新选择。'));stopReason='';}
     render();
   }
   let still12='',videoDevice='',draftShelf='';
@@ -262,7 +296,8 @@
       const v=$('preview'),c=document.createElement('canvas');
       if(v.readyState<2){tip('等待相机画面…');await new Promise(resolve=>setTimeout(resolve,350));}
       if(mode!=='ready'||!v.videoWidth||v.readyState<2){tip('相机尚未就绪，请再点一次。');return;}
-      c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+      fitPreview();c.width=captureTurn?v.videoHeight:v.videoWidth;c.height=captureTurn?v.videoWidth:v.videoHeight;
+      const ctx=c.getContext('2d');ctx.translate(c.width/2,c.height/2);ctx.rotate(captureTurn*Math.PI/2);ctx.drawImage(v,-v.videoWidth/2,-v.videoHeight/2);
       const seq=epoch;stopVideo();mode='sampling';render();
       c.toBlob(blob=>{
         if(epoch!==seq)return;
@@ -275,47 +310,53 @@
     if(mode==='ready'){
       const id=epoch,chunks=[];
       try{
-        recording=new MediaRecorder(camera,{videoBitsPerSecond:3500000});
-        const device=recording,start=performance.now();
-        device.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-        device.onerror=()=>{if(id===epoch){failedCamera=true;cancel();tip('录制中断，请从相册选择视频。');}};
+        stopReason='';let bytes=0;
+        recording=new MediaRecorder(camera,{videoBitsPerSecond:1700000});
+        fitPreview();const device=recording,start=performance.now(),turn=captureTurn;
+        device.ondataavailable=e=>{
+          if(e.data.size){chunks.push(e.data);bytes+=e.data.size;}
+          if(bytes>90*1024*1024&&mode==='live'&&id===epoch){stopReason='已接近文件上限，已提取预览帧。';$('record').click();}
+        };
+        device.onerror=()=>{if(id===epoch){stopReason='录制中断，已保留可读取的画面。';stopVideo();}};
         device.onstop=()=>{
           if(id!==epoch)return;
           camera?.getTracks().forEach(t=>t.stop());clearInterval(clock);
           const type=(device.mimeType||chunks[0]?.type||'video/webm').split(';')[0];
-          process(new Blob(chunks,{type}),Math.min(20,(performance.now()-start)/1000));
+          process(new Blob(chunks,{type}),Math.min(300,(performance.now()-start)/1000),turn);
         };
-        device.start(500);mode='live';render();tip('录制中 · 保持手机平稳，20 秒自动结束');
+        device.start(500);mode='live';render();tip('录制中 · 点结束保留预览帧，最长 5 分钟');
         $('counter').textContent='● 00:00';
         clock=setInterval(()=>{
           const t=(performance.now()-start)/1000;
-          $('counter').textContent='● 00:'+String(Math.floor(t)).padStart(2,'0');
-          if(t>=19.8)$('record').click();
+          const left=Math.ceil(300-t);
+          $('counter').textContent='● '+Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')+' / 5:00';
+          if(left<=15)tip('还剩 '+Math.max(0,left)+' 秒，将自动提取画面');
+          if(t>=299&&mode==='live'){stopReason='已到时，已提取预览帧。';$('record').click();}
         },100);
-      }catch{failedCamera=true;cancel();tip('系统不支持应用内录制，请从相册选择视频。');}
+      }catch{failedCamera=true;cancel();note('录制不可用，请点 ＋ 选系统录像。');}
       return;
     }
     const id=++epoch;mode='opening';revoke();tip('正在打开后置相机…');
     try{
       if(!still12&&!window.MediaRecorder)throw Error();
-      const input=await navigator.mediaDevices.getUserMedia({video:{...(videoDevice?{deviceId:{exact:videoDevice}}:{facingMode:{ideal:'environment'}}),width:{ideal:still12?1920:1280}},audio:false});
+      const input=await window.rearStream(videoDevice,still12?1920:1280);
       if(id!==epoch){input.getTracks().forEach(t=>t.stop());return;}
       camera=input;$('record').disabled=true;window.videoLens?.(input,device=>{
         if(camera!==input||mode!=='ready')return;
         stopVideo();videoDevice=device;mode='idle';$('record').click();
       });$('preview').srcObject=input;mode='ready';render();
-      await $('preview').play();$('record').disabled=false;if(id!==epoch)return;
+      await $('preview').play();if(id!==epoch)return;fitPreview();$('record').disabled=false;
       if(mode!=='ready')return;
       $('counter').textContent='取景 · 静音';tip(still12?'对准书脊或封面，保持画面清晰。':'对准书脊或封面，准备好后开始录制。');
-    }catch{if(id===epoch){failedCamera=true;cancel();tip('无法打开相机，请检查相机权限或选择相册视频。');}}
+    }catch{if(id===epoch){failedCamera=true;cancel();note('相机不可用，请点 ＋ 选系统相机或相册。');}}
   };
   $('discard').onclick=()=>{
-    if(mode!=='text'){cancel();return;}
-    $('shareTable').checked=false;levelOptions();media=null;strip();revoke();tip('画面已移除，可继续文字讨论。');
+    if(mode==='live'){$('record').click();return;}if(mode!=='text'){cancel();return;}
+    $('shareTable').checked=false;levelOptions();media=null;strip();revoke();note('');
   };
   $('importMedia').onclick=()=>$('mediaFile').click();
   $('outside').onclick=()=>$('nativeFile').click();
-  $('nativeFile').onchange=$('mediaFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file){filming=true;choose(draftShelf?'cabinet':'table');process(file);}};
+  $('nativePhoto').onchange=$('nativeFile').onchange=$('mediaFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file){filming=true;choose(draftShelf?'cabinet':'table');process(file);}};
   $('onlyText').onclick=()=>switchMode(false);
   function choose(value){
     draftShelf=value==='cabinet'?text('sceneShelf'):'';scene=value;$('shareTable').checked=false;levelOptions();$('sceneShelf').hidden=value!=='cabinet';
@@ -399,7 +440,7 @@
   let queuedCode='';
   window.openLedger=code=>{
     if(pending)return;
-    showTab('studio');$('ledgerBox').open=true;$('ledgerQuery').value=code;
+    showTab('studio');if(!tools.open)tools.showModal();$('ledgerBox').open=true;$('ledgerQuery').value=code;
     $('ledgerBox').scrollIntoView();if(!pending)lookup(code);else queuedCode=code;
   };
   function levelOptions(){
@@ -409,8 +450,8 @@
   }
   function request(send){
     if(pending||!window.LibraryPortal?.scene){note('请在道图书馆 APP 中打开。');return;}
-    const data=send?{action:'send',sessionId:session,requestId:uuid(),baseTurn:turns.length,scene:media?scene:'general',
-      shelfId:media&&scene==='cabinet'?text('sceneShelf'):null,useLibraryEvidence:true,
+    const data=send?{action:'send',sessionId:session,requestId:uuid(),baseTurn:turns.length,scene:draftShelf?'cabinet':media?scene:'general',
+      shelfId:draftShelf||null,useLibraryEvidence:true,
       shareUnplaced:media&&scene==='table'&&$('shareTable').checked?true:undefined,
       shareLevel:media&&scene==='cabinet'&&text('shareLevel')?Number(text('shareLevel')):undefined,message:message(),media:media||undefined,consentToConfiguredProvider:true}:null;
     if(send){
@@ -418,7 +459,8 @@
       planRequest=$('recommend').checked?{id:lastId,list:propose().list,thick:Number(text('bookWidth')),tall:Number(text('bookTall'))}:null;
     }
     pending=true;save('discussion-v1',session);
-    note(send?'等待 AI 回答，请勿重复发送。':'正在读取本次对话…');render();
+    note(send?'正在思考…':'正在连接…');render();
+    if(send){$('history').append(el('div',text('question'),'mine'));$('history').scrollTop=$('history').scrollHeight;}
     window.LibraryPortal.scene(session,data?JSON.stringify(data):'');
   }
   window.sceneResult=result=>{
@@ -437,7 +479,7 @@
       recent=[{id:session,label:new Date().toLocaleString()+' · '+turns.length+' 轮'},...recent.filter(r=>r.id!==session)].slice(0,10);
       save('shelf-sessions',JSON.stringify(recent));historyList();
     }
-    if(received){clearDraft();tip('可继续提问，或拍摄另一组画面。');}
+    if(received&&turns.some(t=>t.requestId===lastId&&t.status==='answered')){clearDraft();tip('可继续提问，或拍摄另一组画面。');}
     unknown=false;lastId=null;
     $('history').replaceChildren();
     for(const t of turns){
@@ -452,20 +494,23 @@
       configuration:'模型配置不完整，请核对密钥、模型名称与服务地址',
       endpoint:'模型服务地址无效，需要 HTTPS 且不能带查询参数'
     })[k]).filter(Boolean);
-    note(!enabled?(reasons.join('；')||'服务器模型未就绪，请核对配置和开关')+'。运维更新后点刷新对话，无需重新登录。':turns.some(t=>t.status==='pending')?'正在处理，稍后点刷新对话。':'已连接 · '+turns.length+'/12 轮 · '+total+'/24 张画面');
+    note(!enabled?(reasons.join('；')||'服务器模型未就绪，请核对配置和开关')+'。运维更新后点刷新对话，无需重新登录。':turns.some(t=>t.status==='pending')?'正在处理，稍后点刷新对话。':turns.at(-1)?.status==='failed'?'回复失败，草稿已保留。':'');
     revoke();handleChoice();if(queuedCode){const q=queuedCode;queuedCode='';lookup(q);}
   };
+  let chatConsent=false;
   $('send').onclick=()=>{
     render();
     const scope=media&&scene==='cabinet'&&text('shareLevel')?
       '确认这是 '+text('sceneShelf')+' 第 '+text('shareLevel')+' 层的最新现状。共享照片或视频参考帧，识别线索进入馆内台账。':media&&scene==='table'&&$('shareTable').checked?'仅共享未上架的待核条码和题名，不共享桌面原图。':'本次画面只用于本人对话，不更新共享参考图。';
-    if(!$('send').disabled&&confirm('确认发送给 AI？'+scope+'将按需调取柜层旧照、馆藏和台账，按次计费。'))request(true);
+    if($('send').disabled)return;
+    if((media||!chatConsent)&&!confirm('确认发送给 AI？'+scope+'将按需调取柜层旧照、馆藏和台账，按次计费。本次对话后续纯文字不再提示。'))return;
+    chatConsent=true;request(true);
   };
   $('login').onclick=()=>{revoke();window.LibraryPortal.login();};
   $('refreshChat').onclick=window.checkLogin=()=>request(false);
   function switchChat(id){
     if(!confirm('切换对话会清除未发送的提问、尺寸和画面，保留本机规则和资料。继续？')){historyList();return;}
-    planRequest=null;$('resultMap').hidden=true;clearDraft();session=id||uuid();save('discussion-v1',session);turns=[];total=0;lastId=null;enabled=true;unknown=false;
+    chatConsent=false;planRequest=null;$('resultMap').hidden=true;clearDraft();session=id||uuid();save('discussion-v1',session);turns=[];total=0;lastId=null;enabled=true;unknown=false;
     $('history').replaceChildren();historyList();note('已开始新对话。');revoke();
     request(false);
   }
@@ -487,14 +532,20 @@
     $('question').value='馆藏条码：'+code+'。请核对位置与套书线索，建议如何排架。';$('recommend').checked=true;planToggle();
   };
   window.enterStudio=()=>{
+    document.body.classList.add('chat13');
     render();
     if(!pending&&window.LibraryPortal?.scene){$('ledgerRows').replaceChildren();ledgerNote('');loggedIn=null;request(false);}
   };
-  window.leaveStudio=()=>{if(['opening','live','ready','sampling'].includes(mode))cancel();$('consent').checked=false;};
+  function pauseCamera(){
+    if(mode==='live'){stopReason='录制已结束，预览帧已保留。';$('record').click();}
+    else if(['opening','ready'].includes(mode))cancel();
+  }
+  window.leaveStudio=()=>{pauseCamera();tools.close();menu.close();document.body.classList.remove('chat13');$('consent').checked=false;};
   window.backInApp=()=>{
     if(tab==='home'){if(window.wizardBack?.())return true;if(window.placing||station){resetRoute();return true;}return false;}
-    if(tab==='studio'&&['opening','live','ready','sampling'].includes(mode)){cancel();return true;}
+    if(tab==='studio'&&(tools.open||menu.open)){tools.close();menu.close();return true;}
+    if(tab==='studio'&&['opening','live','ready','sampling'].includes(mode)){pauseCamera();return true;}
     showTab('home');return true;
   };
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&tab==='studio')window.leaveStudio();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&tab==='studio')pauseCamera();});
 })();

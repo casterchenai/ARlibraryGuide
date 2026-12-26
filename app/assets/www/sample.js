@@ -1,4 +1,4 @@
-const SCENE_LIMITS={seconds:20,localVideoBytes:40*1024*1024,frames:12};
+const SCENE_LIMITS={seconds:300,localVideoBytes:96*1024*1024,frames:12};
 /** Browser-only, bounded, silent visual sampling. Original files never leave the device. */
 function wait(target, event, signal) {
     return new Promise((resolve, reject) => {
@@ -12,16 +12,19 @@ function wait(target, event, signal) {
             failed();
     });
 }
-function jpeg(source, width, height) {
+function jpeg(source, width, height, turn=0) {
     if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1 || width * height > 40000000)
         throw Error('画面尺寸无效或过大');
     const scale = Math.min(1, 1600 / Math.max(width, height)), canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
+    canvas.width = Math.max(1, Math.round((turn?height:width) * scale));
+    canvas.height = Math.max(1, Math.round((turn?width:height) * scale));
     const context = canvas.getContext('2d');
     if (!context)
         throw Error('此设备无法生成画面');
-    context.drawImage(source, 0, 0, canvas.width, canvas.height);
+    context.translate(canvas.width/2,canvas.height/2);
+    context.rotate(turn*Math.PI/2);
+    const w=turn?canvas.height:canvas.width,h=turn?canvas.width:canvas.height;
+    context.drawImage(source,-w/2,-h/2,w,h);
     for (const quality of [0.8, 0.65, 0.45]) {
         const data = canvas.toDataURL('image/jpeg', quality);
         if (data.length <= 460000)
@@ -29,9 +32,9 @@ function jpeg(source, width, height) {
     }
     throw Error('画面过大，请对准少量书本近拍');
 }
-async function sampleSceneFile(file, signal, recordedDuration) {
+async function sampleSceneFile(file, signal, recordedDuration, turn=0) {
     if (file.size < 1 || file.size > SCENE_LIMITS.localVideoBytes)
-        throw Error('所选文件须小于40MB；视频请分段拍摄');
+        throw Error('所选文件须小于96MB；视频请分段拍摄');
     const photo = /^image\/(jpeg|png|webp)$/.test(file.type);
     if (!photo && !['video/mp4', 'video/webm', 'video/quicktime', 'video/3gpp'].includes(file.type))
         throw Error('请选择MP4/WebM视频或JPEG/PNG/WebP照片');
@@ -66,8 +69,8 @@ async function sampleSceneFile(file, signal, recordedDuration) {
                 await end;
                 duration = video.duration;
             }
-            if (!(duration > 0 && duration <= SCENE_LIMITS.seconds + 0.2))
-                throw Error('视频应为20秒以内；请分段拍摄，或改拍书名近照');
+            if (!(duration > 0 && duration <= SCENE_LIMITS.seconds + 0.5))
+                throw Error('视频应为5分钟以内；请分段拍摄，或改拍书名近照');
             duration = Math.min(duration, SCENE_LIMITS.seconds);
             const count = Math.min(SCENE_LIMITS.frames, Math.max(2, Math.ceil(duration * 2))), frames = [];
             for (let i = 0; i < count; i++) {
@@ -79,7 +82,7 @@ async function sampleSceneFile(file, signal, recordedDuration) {
                     video.currentTime = at;
                     await seek;
                 }
-                frames.push({ at, jpeg: jpeg(video, video.videoWidth, video.videoHeight) });
+                frames.push({ at, jpeg: jpeg(video, video.videoWidth, video.videoHeight, turn) });
             }
             return { kind: 'video-sampled', duration, sourceSha256: hash, frames };
         }

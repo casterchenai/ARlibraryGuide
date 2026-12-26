@@ -51,7 +51,7 @@
     const m=measured.find(v=>Placement.key(v)===slotKey()&&Placement.valid(v,s));
     $('spanW').value=m?.width||'';$('spanH').value=m?.height||'';
     $('measureLabel').textContent='登记连续空位 · '+focusId+' 第 '+floorNo+' 层';
-    $('measureInfo').textContent=m?'本机已登记 '+slotKey()+' · '+m.width+' × '+m.height+' mm':'从上往下数层，面对书柜分左右；请量单格实际连续净空。';
+    $('measureInfo').textContent=m?'仅本机试算，未同步 '+slotKey()+' · '+m.width+' × '+m.height+' mm':'从上往下数层，面对书柜分左右；请量单格实际连续净空。';
   }
   $('bay').onchange=refreshBay;
   window.addEventListener('shelfChosen',refreshBay);
@@ -64,8 +64,18 @@
     const next=[...measured.filter(v=>v.date===m.date&&Placement.key(v)!==Placement.key(m)),m];
     if(!save('measured-v1',JSON.stringify(next))){$('measureInfo').textContent='保存失败，请检查存储。';return;}
     measured=next;refreshBay();revoke();if(!$('aiCard').hidden)resetRoute();
-    if(closed)$('measureInfo').textContent='已停用该空位，复测后可重新登记。';
+    if(closed)$('measureInfo').textContent='仅停用本机草稿；请到工作台复核云端记录。';
   }
+  function field(measure){
+    const bridge=window.LibraryPortal;
+    if(!bridge?.openField){alert('请使用官网现场工作台');return;}
+    if(!measure){bridge.openField('A01',0,'W',0,0);return;}
+    const side={'左':'L','右':'R','整':'W'}[$('bay').value];
+    const width=Number(text('spanW')),height=Number(text('spanH'));
+    if(!side||![width,height].every(n=>Number.isInteger(n)&&n>0)||width>5000||height>1000){$('measureInfo').textContent='请填写连续净宽及高度，单位为整毫米';return;}
+    bridge.openField(focusId,floorNo,side,width,height);
+  }
+  $('field14').onclick=()=>field(false);$('sync14').onclick=()=>field(true);
   $('saveSpan').onclick=()=>recordSpan(false);
   $('closeSpan').onclick=()=>recordSpan(true);
   function propose(){
@@ -393,14 +403,14 @@
     const list=$('ledgerRows');list.replaceChildren();
     for(const row of d.rows){
       const card=el('div','','ledgerRow');
-      card.append(el('b',row.title||'题名待核'),el('p',row.barcode+' · '+(row.verifiedShelf?'已核 '+row.verifiedShelf:'新台账未核')+(row.conflict?' · 位置冲突':'')));
+      card.append(el('b',row.title||'题名待核'),el('p',row.barcode+' · '+(row.verifiedShelf?'已核 '+(row.cell||row.verifiedShelf):'新台账未核')+(row.conflict?' · 位置冲突':'')));
       const legacy=visibleRows().filter(v=>v.barcode===row.barcode&&v.kind!=='书架层照');
       const mismatch=legacy.some(v=>v.status!=='approved'||(v.kind==='未上架图书'?'未上架':v.location)!==row.verifiedShelf);
       if(legacy.length)card.append(el('p','旧架位记录：'+legacy.map(v=>v.kind==='未上架图书'?'未上架':v.location).join('、')+(mismatch?' · 请核查':'')));
       if(row.verifiedShelf&&row.verifiedShelf!=='未上架'&&!row.conflict&&!mismatch){
         card.append(action('在地图查看已核位置',()=>{
           const [id,l]=row.verifiedShelf.split('-L');showTab('home');selectShelf(id,+l);
-          $('home').classList.add('route9');$('stage9').textContent='共享台账 · 已核位置';$('step').textContent=row.verifiedShelf;
+          $('home').classList.add('route9');$('stage9').textContent='共享台账 · 已核位置';$('step').textContent=row.cell||row.verifiedShelf;
           $('station').textContent=row.barcode+' · '+row.title+'。请核对架签后找书。';
           $('stand').hidden=true;$('aiCard').hidden=false;$('aiReason').textContent='人工核对时间 '+row.verifiedAt;
           $('goAI').textContent='按确认位置找书';$('goAI').onclick=()=>{$('aiCard').hidden=true;startRoute(null);};

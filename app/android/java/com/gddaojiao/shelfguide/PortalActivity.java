@@ -101,6 +101,17 @@ public class PortalActivity extends Activity {
         });
         setContentView(web);
         if (getIntent().getBooleanExtra("login", false)) web.loadUrl("https://gddaoist.org.cn/login");
+        else if (getIntent().getBooleanExtra("field",false)) {
+            Uri.Builder url=Uri.parse("https://gddaoist.org.cn/library/shelf-planning/field").buildUpon();
+            if (!"whole".equals(slot)) {
+                String bay=getIntent().getStringExtra("bay");
+                if (bay==null || !bay.matches("[LRW]")) { finish();return; }
+                url.appendQueryParameter("slot",shelf+"-"+slot+"-"+bay);
+                int w=getIntent().getIntExtra("w",0),h=getIntent().getIntExtra("h",0);
+                if(w>0 && h>0)url.appendQueryParameter("width",String.valueOf(w)).appendQueryParameter("height",String.valueOf(h));
+            }
+            web.loadUrl(url.build().toString());
+        }
         else web.loadUrl("https://gddaoist.org.cn/library/shelf-planning/capture?shelf=" + shelf + "&slot=" + slot + "&app=android");
     }
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] grants) {

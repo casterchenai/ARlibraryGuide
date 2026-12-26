@@ -61,7 +61,7 @@ test('APP owns camera, review, chat and content picker; portal only handles sign
   assert.ok(!portal.includes('RESOURCE_AUDIO_CAPTURE'));
   assert.ok(!portal.includes('addJavascriptInterface'));
   assert.ok(html.includes('data-tab="studio"')); assert.ok(!js.includes('openScene()'));
-  assert.ok(read('../app/android/AndroidManifest.xml').includes('android:versionCode="13"'));
+  assert.ok(read('../app/android/AndroidManifest.xml').includes('android:versionCode="14"'));
 });
 
 test('Code 39 optical decode preserves zeros and matches one catalog copy', async () => {
@@ -211,4 +211,14 @@ test('portrait sensor frames rotate once, preserving both axes and imported land
  assert.deepEqual([angle,canvas.width,canvas.height,...box],[Math.PI/2,720,1280,-640,-360,1280,720]);
  context.jpeg({},1280,720);
  assert.deepEqual([angle,canvas.width,canvas.height,...box],[0,1280,720,-640,-360,1280,720]);
+});
+
+test('v0.14 shared field is HTTPS-only and transfers a draft, not approval',()=>{
+ const read=f=>readFileSync(new URL('../app/'+f,import.meta.url),'utf8');
+ const js=read('assets/www/studio.js'),portal=read('android/java/com/gddaojiao/shelfguide/PortalActivity.java');
+ assert.match(js,/bridge.openField\(focusId,floorNo,side,width,height\)/);
+ assert.match(js,/useLibraryEvidence:true/);
+ assert.ok(portal.includes('https://gddaoist.org.cn/library/shelf-planning/field'));
+ assert.ok(!portal.includes('addJavascriptInterface')&&!portal.includes('android.publish'));
+ assert.match(portal,/appendQueryParameter\("slot"/);
 });

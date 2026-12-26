@@ -170,7 +170,7 @@ body.shoot10 #home #buttons10 #do9{white-space:normal;min-width:120px;max-width:
 <div id="measureLevels"></div><p>仅本机，当天有效。放书后请停用或复测，不会修改正式台账。</p>
 <select id="bay" aria-label="面对书柜的分格"></select>
 <div class="row"><input id="spanW" type="number" placeholder="连续净宽 mm"><input id="spanH" type="number" placeholder="净高 mm"></div>
-<p id="measureInfo" role="status"></p><div class="row"><button id="saveSpan">保存实测</button><button id="closeSpan">停用此格</button></div></details>
+<p id="measureInfo" role="status"></p><div class="row"><button id="saveSpan">仅存本机</button><button id="closeSpan">停用本机草稿</button></div><button id="sync14">带入现场工作台 · 核对后同步</button></details>
 <details hidden><summary>管理采集 · 当前所选柜层</summary><div class="row"><button id="whole">整柜 / 四角标定</button><button id="layer">本层上传</button></div>
 <button id="photoSync">同步照片状态</button><p id="uploadBaseState">需登录管理账号</p></details></section><section><p id="network">正在读取架位…</p><div id="shelfBooks"></div></section></div>
 <div id="studio" hidden><section>
@@ -185,7 +185,7 @@ body.shoot10 #home #buttons10 #do9{white-space:normal;min-width:120px;max-width:
 <details><summary>历史对话</summary>
 <label for="past">继续本机历史对话（需原账号）</label><select id="past"></select>
 </details></div>
-<dialog id="options13"><div class="row"><b>对话工具</b><button id="done13">完成</button></div></dialog>
+<dialog id="options13"><div class="row"><b>对话工具</b><button id="done13">完成</button></div><button id="field14">现场工作台 · 扫码上架与归套</button></dialog>
 <div id="cameraTools">
 <div id="sceneChoice"><button id="table" aria-pressed="true">桌面书本</button><button id="cabinet" aria-pressed="false">书柜</button><select id="sceneShelf" hidden aria-label="拍摄柜号"></select></div>
 <label id="shareTableBox" hidden><input type="checkbox" id="shareTable" style="width:22px;height:22px">共享桌面未上架线索（不共享原图）</label><div id="shareBox" hidden><label for="shareLevel">这次拍的是哪一层？</label><select id="shareLevel"><option value="">仅私聊，不更新照片</option></select><p>只提交当前这层的最新画面。照片或选中的视频帧将成为馆内参考图，AI 识别的条码只作待核线索。</p></div>

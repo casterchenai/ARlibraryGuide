@@ -217,6 +217,16 @@ public class MainActivity extends Activity {
                     .putExtra("goal",shelf).putExtra("level",level).putExtra("x",x).putExtra("z",z),2005);
             });
         }
+        @JavascriptInterface public void openField(String shelf, int level, String bay, int width, int height) {
+            runOnUiThread(() -> {
+                if (!localPage(webView.getUrl()) || !validSlot(shelf, level==0?"whole":"L"+level)
+                    || bay==null || !bay.matches("[LRW]") || width<0 || width>5000 || height<0 || height>1000) return;
+                Intent i=new Intent(MainActivity.this,PortalActivity.class);
+                i.putExtra("shelf",shelf).putExtra("slot",level==0?"whole":"L"+level).putExtra("field",true)
+                 .putExtra("bay",bay).putExtra("w",width).putExtra("h",height);
+                startActivity(i);
+            });
+        }
         @JavascriptInterface public void login() {
             runOnUiThread(() -> {
                 if (!localPage(webView.getUrl())) return;

@@ -222,3 +222,9 @@ test('v0.14 shared field is HTTPS-only and transfers a draft, not approval',()=>
  assert.ok(!portal.includes('addJavascriptInterface')&&!portal.includes('android.publish'));
  assert.match(portal,/appendQueryParameter\("slot"/);
 });
+
+test('no routing from collection approval; consult shared ledger first',()=>{
+ const code=readFileSync(new URL('../app/assets/www/library.js',import.meta.url),'utf8');
+ assert.ok(!code.includes('startRoute(r)')&&!code.includes('按核验架位找书'));
+ assert.ok(code.includes("action('查正式架位',()=>openLedger(book.i))"));
+});

@@ -60,7 +60,7 @@ function drawShelf(){
     const group=items.filter(r=>r.location===focusId+'-L'+i);
     const b=action(i+' 层',()=>selectShelf(focusId,i));
     if(i===floorNo)b.classList.add('on');
-    if(group.length){const pending=group.some(r=>r.status==='pending');b.classList.add(pending?'pending':'approved');b.append(el('i',pending?'未核验':'已核验'));}
+    if(group.length){const pending=group.some(r=>r.status==='pending');b.classList.add(pending?'pending':'approved');b.append(el('i',pending?'未核验':'采集已审'));}
     $('levels').append(b);
     if(i===floorNo)for(const r of group)$('shelfBooks').append(entry(byCode.get(r.barcode),r));
   }
@@ -80,7 +80,7 @@ function fillTitle(){
 $('barcode').onchange=()=>{if(byCode.has(text('barcode')))fillTitle();};
 function entry(book,r){
   const card=el('div','','entry'),status=r?r.status:'approved';
-  card.append(el('span',status==='pending'?'未核验':r?'已核验':'馆藏',status),el('b',r?.title||book?.t||r?.barcode||r?.kind));
+  card.append(el('span',status==='pending'?'未核验':r?'采集已审':'馆藏',status),el('b',r?.title||book?.t||r?.barcode||r?.kind));
   const data=[r?.barcode||book?.i,book?.a,book?.p,book?.y,book?.c,book?.n,r?.volume];
   const pages=r?.pages||book?.g;if(pages)data.push(pages+' 页');
   card.append(el('p',data.filter(Boolean).join(' · ')));
@@ -89,25 +89,19 @@ function entry(book,r){
   const bar=el('div','','row');
   if(r&&r.kind!=='未上架图书'){
     const [id,l]=r.location.split('-L');
-    if(tab==='search')bar.append(action('3D 查看',()=>{showTab('home');selectShelf(id,+l);}));
-    const records=visibleRows().filter(x=>x.barcode&&x.barcode===r.barcode);
-    if(book && boardReady && !loading && r.status==='approved' && records.every(x=>x.status==='approved'&&(!x.title||x.title===book.t)&&x.kind===r.kind&&x.location===r.location))
-      bar.append(action('按核验架位找书',()=>{
-        if(loading||!boardReady)return say('请同步后重查');
-        showTab('home');selectShelf(id,+l);startRoute(r);
-      }));
-    else card.append(el('p','请先同步并核对单册，待审、离线或位置冲突不自动指路。'));
+    if(tab==='search')bar.append(action('查看采集点',()=>{showTab('home');selectShelf(id,+l);}));
+    card.append(el('p','采集记录仅供核对。实际位置以共享台账为准。'));
   }else if(!r&&book){
     const zone=zones[book.zone];
     if(/中华续道藏/.test(book.t))card.append(el('p','加工完成后入经书室 · 非实测位置'));
     else if(zone?.[1]?.length){
       card.append(el('p','分类参考 · '+zone[0]+'（非实测架位）'));
       for(const id of zone[1].slice(0,3))bar.append(action(id,()=>{showTab('home');selectShelf(id);}));
-    }else card.append(el('p','尚无实测位置'));
+    }else card.append(el('p','离线书目不含正式架位，请查询共享台账。'));
 
   }
   if(book){
-    bar.append(action('请 AI 排架',()=>askBook(book.i)),action('核对台账',()=>openLedger(book.i)));
+    bar.append(action('查正式架位',()=>openLedger(book.i)),action('请 AI 排架',()=>askBook(book.i)));
     if(!r||r.kind==='未上架图书')bar.append(action('拟上架',()=>{
       showTab('home');resetRoute();$('home').classList.add('route9');$('stage9').textContent='拟上架';$('proposed').hidden=false;$('stand').hidden=true;
       $('proposedTitle').textContent=book.i+' · '+book.t+'。请选目标柜、层和站位。手选仅为计划，不改台账。';
@@ -155,7 +149,7 @@ async function guide(r){
   showTab('guide');$('live').hidden=false;$('guideTitle').textContent='对准已知柜 · 目标 '+focusId+' / '+floorNo+' 层';
   $('target').textContent=`${focusId}　从上往下第 ${floorNo} 层`;
   $('target').className='';
-  if(r)$('target').append(el('div',r.status==='pending'?'未核验':'已核验',r.status));
+  if(r)$('target').append(el('div',r.status==='pending'?'未核验':'采集已审',r.status));
   $('direction').textContent='相机叠加提示，不自动定位。请核对架签 '+focusId+'，再从上往下数层。';
   $('backMap').textContent='返回书架';$('backMap').onclick=()=>showTab('home');$('arrive').textContent='返回书柜';$('arrive').hidden=false;$('arrive').onclick=()=>showTab('home');
   $('arrive').hidden=true;window.beginBearing?.(r);
@@ -177,7 +171,7 @@ async function syncBoard(){
       if(!res.ok)throw Error();const data=await res.json();next.push(...data.rows);
       if(data.next&&data.next<=after)throw Error();after=data.next;
     }while(after);
-    boardReady=true;shared=next;$('network').textContent='已同步 · 橙色为未核验，绿色为已核验';
+    boardReady=true;shared=next;$('network').textContent='采集已同步 · 橙色待审，绿色已审，非实际架位';
   }catch{boardReady=false;$('network').textContent='架位同步失败 · 当前为本机资料或上次同步结果';}
   finally{loading=false;$('reload').disabled=false;drawShelf();if(tab==='search')searchBooks();}
 }

@@ -409,7 +409,7 @@
       if(legacy.length)card.append(el('p','旧架位记录：'+legacy.map(v=>v.kind==='未上架图书'?'未上架':v.location).join('、')+(mismatch?' · 请核查':'')));
       if(row.verifiedShelf&&row.verifiedShelf!=='未上架'&&!row.conflict&&!mismatch){
         card.append(action('在地图查看已核位置',()=>{
-          const [id,l]=row.verifiedShelf.split('-L');showTab('home');selectShelf(id,+l);
+          if(tools.open)tools.close();const [id,l]=row.verifiedShelf.split('-L');showTab('home');selectShelf(id,+l);
           $('home').classList.add('route9');$('stage9').textContent='共享台账 · 已核位置';$('step').textContent=row.cell||row.verifiedShelf;
           $('station').textContent=row.barcode+' · '+row.title+'。请核对架签后找书。';
           $('stand').hidden=true;$('aiCard').hidden=false;$('aiReason').textContent='人工核对时间 '+row.verifiedAt;
